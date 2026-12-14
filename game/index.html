@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>無限釣り</title>
-<meta name="claude:search" content="一人称視点の3D海釣りゲーム。ボタンを押すだけで魚が釣れ、ガチャのようなレアリティ演出（N・R・SR・UR・LR）で100種類の魚を集めて図鑑を埋める。夕方の海、桟橋、島、灯台、波音やカモメの環境音つき。図鑑が30種に達すると10連釣りが解放される。">
+<meta name="claude:search" content="一人称視点の3D海釣りゲーム。ボタンを押すだけで魚が釣れ、ガチャのようなレアリティ演出（N・R・SR・UR・LR）で177種類の魚を集めて図鑑を埋める。夕方の海、桟橋、島、灯台、波音やカモメの環境音つき。図鑑が30種に達すると10連釣りが解放される。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
 <style>
@@ -99,6 +99,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .dc{border-radius:12px;background:#0f2638;border:2px solid #ffffff14;padding:5px;display:flex;flex-direction:column;align-items:center;gap:1px;position:relative;font-size:12px}
 .dc.got{border-color:var(--c);background:linear-gradient(170deg,var(--cg),#0b1c2a)}
 .dc img{width:100%;height:auto;min-height:40px;object-fit:contain}
+.dc:not(.got) img{-webkit-filter:brightness(0) opacity(.45);filter:brightness(0) opacity(.45)}
 .dc .n{font-size:11px;opacity:.6}
 .dc b{font-size:12px;text-align:center;line-height:1.2;min-height:2.4em;display:flex;align-items:center}
 .dc em{position:absolute;top:4px;right:6px;font-style:normal;font-family:"Dela Gothic One";color:var(--c);font-size:13px}
@@ -113,7 +114,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 <div id="edge"></div>
 <header id="hud">
   <div class="logo">無限釣り</div>
-  <button class="pill" id="dexBtn" aria-label="図鑑を開く">図鑑 <b id="cnt">0</b>/100</button>
+  <button class="pill" id="dexBtn" aria-label="図鑑を開く">図鑑 <b id="cnt">0</b>/177</button>
   <button class="pill" id="snd" aria-label="音のオンオフ">音 ON</button>
 </header>
 <div id="msg"></div>
@@ -147,7 +148,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 
 <div id="start" class="ov on">
   <h1>無限釣り</h1>
-  <p>ボタンひとつで海釣り。100種類の魚を釣って図鑑をうめよう。</p>
+  <p>ボタンひとつで海釣り。177種類の魚を釣って図鑑をうめよう。</p>
   <div id="load">海を準備中… 0%</div>
   <button id="go" style="display:none">タップしてはじめる</button>
 </div>

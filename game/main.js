@@ -3,7 +3,7 @@ import { Water } from 'three/addons/objects/Water.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { FISH, RARITY, RANKS, buildFish, rollFish } from './fish.js';
+import { FISH, RARITY, RANKS, buildFish, loadFish, rollFish, thumbURL } from './fish.js';
 import { initAudio, SFX, setSound, soundOn } from './audio.js';
 
 const $ = id => document.getElementById(id);
@@ -11,7 +11,7 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const UNLOCK = 30;
 
 // ---------------- save ----------------
-const KEY = 'shiosai-fishing-v1';
+const KEY = 'mugen-tsuri-v2';
 let save = { c: {}, total: 0 };
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.c) save = s; } catch (e) { }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { } };
@@ -415,6 +415,7 @@ function hintFor(r) {
 let jumpFish = null;
 async function reelAndJump(b, f, first, many = false) {
   const r = f.r, ri = RANKS.indexOf(r);
+  const fmP = buildFish(f);
   const long = ri >= 3 ? 1.2 : 0;
   b.taut = 1;
   const p0 = b.pos.clone(), p1 = new THREE.Vector3(p0.x * .45, 0, Math.max(p0.z * .45, -12));
@@ -451,7 +452,7 @@ async function reelAndJump(b, f, first, many = false) {
   // fish jump!
   b.g.visible = false; b.state = 'off';
   jumpFish = new THREE.Group();
-  const fm = buildFish(f); fm.rotation.y = -Math.PI / 2; jumpFish.add(fm);
+  const fm = await fmP; fm.rotation.y = -Math.PI / 2; jumpFish.add(fm);
   const size = ri >= 3 ? 3 : ri === 2 ? 1.6 : 1;
   jumpFish.scale.setScalar(size); scene.add(jumpFish);
   const a = b.pos.clone().setY(-.6), top = new THREE.Vector3(b.pos.x * .6, 3.2 + size * .7, b.pos.z * .75), end = new THREE.Vector3(0, 3.1, -1.2);
@@ -482,6 +483,7 @@ async function fishOnce() {
   if (busy) return; busy = true; showCtl(false); clearMsg();
   const before = found();
   const f = rollFish(), r = f.r, first = hintFor(r);
+  loadFish(f);
   const b = bobbers[0];
   await cast([b], [new THREE.Vector3(rnd(-4, 4), 0, rnd(-28, -21))]);
   msg('アタリを待っています…', '#fff', true, 0);
@@ -507,6 +509,7 @@ async function fishTen() {
   const before = found();
   const list = Array.from({ length: 9 }, () => rollFish());
   list.push(list.some(f => RANKS.indexOf(f.r) >= 2) ? rollFish() : rollFish('SR'));
+  list.forEach(f => loadFish(f));
   const tg = list.map((_, i) => new THREE.Vector3(-6.5 + i * 1.45 + rnd(-.4, .4), 0, rnd(-32, -17)));
   await cast(bobbers, tg);
   msg('10本の仕掛けを投げた！', '#fff', true, 0);
@@ -540,7 +543,7 @@ function afterCatch(before) {
     bn.classList.remove('on'); void bn.offsetWidth; bn.classList.add('on'); SFX.fanfare('SR');
     setTimeout(() => bn.classList.remove('on'), 3200);
   }
-  if (found() === 100) msg('図鑑コンプリート!!', '#ffc531', false, 3);
+  if (found() === FISH.length && before < FISH.length) msg('図鑑コンプリート!!', '#ffc531', false, 3);
 }
 
 // ---------------- reveal (3D fish card) ----------------
@@ -563,7 +566,6 @@ function renderRV(dt) {
     rvFish.rotation.y = (1 - s) * 6.3 + Math.sin(rvT * .7) * .45 - .2;
     rvFish.rotation.x = Math.sin(rvT * .5) * .08;
     rvFish.position.y = Math.sin(rvT * 1.3) * .04;
-    const tl = rvFish.children[0].userData.tail; if (tl) tl.rotation.y = Math.sin(rvT * 6) * .3;
   }
   rvR.render(rvS, rvC);
 }
@@ -586,7 +588,8 @@ function reveal(f, isNew, fanfare = true, count = 0) {
     rv.classList.add('on'); rv.classList.remove('rv-in'); void rv.offsetWidth; rv.classList.add('rv-in');
     resizeRV();
     if (rvFish) rvS.remove(rvFish);
-    rvFish = new THREE.Group(); rvFish.add(buildFish(f)); rvS.add(rvFish); rvT = 0;
+    const grp = rvFish = new THREE.Group(); rvS.add(grp); rvT = 0;
+    buildFish(f).then(m => grp.add(m)).catch(() => { });
     rv.querySelector('.stars').innerHTML = Array.from({ length: RARITY[f.r].star }, (_, i) => `<i style="animation-delay:${.15 + i * .12}s">★</i>`).join('');
     rv.querySelector('.rk').textContent = f.r;
     rv.querySelector('.nm').textContent = f.name;
@@ -599,24 +602,8 @@ function reveal(f, isNew, fanfare = true, count = 0) {
   });
 }
 
-// ---------------- thumbnails ----------------
-const thR = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
-thR.setSize(240, 160); thR.toneMapping = THREE.ACESFilmicToneMapping;
-const thS = new THREE.Scene();
-thS.environment = rvS.environment ? new THREE.PMREMGenerator(thR).fromScene(new RoomEnvironment(), .04).texture : null;
-const thL = new THREE.DirectionalLight(0xffffff, 2); thL.position.set(1, 2, 3); thS.add(thL);
-const thC = new THREE.PerspectiveCamera(30, 1.5, .1, 20); thC.position.set(0, .05, 2.2);
-const SIL = new THREE.MeshBasicMaterial({ color: 0x1d3446, side: THREE.DoubleSide });
-const thumbs = new Map();
-function thumb(f, sil = false) {
-  const key = f.id + (sil ? 's' : '');
-  if (thumbs.has(key)) return thumbs.get(key);
-  const m = buildFish(f, sil ? SIL : null); m.rotation.y = -.25; m.scale.multiplyScalar(1.05);
-  thS.add(m); thR.render(thS, thC); thS.remove(m);
-  m.traverse(o => { if (o.isMesh) { o.geometry.dispose(); if (!sil) [].concat(o.material).forEach(x => { x.map && x.map.dispose(); x.dispose(); }); } });
-  const url = thR.domElement.toDataURL('image/png');
-  thumbs.set(key, url); return url;
-}
+// ---------------- thumbnails (Blenderで事前に描画した画像) ----------------
+const thumb = f => thumbURL(f);
 
 // ---------------- 10-pull results ----------------
 function results(list, flags) {
@@ -653,8 +640,9 @@ let dexJob = 0;
 function renderDex() {
   for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.r === tab);
   const n = found();
-  $('dxc').textContent = `${n}/100種　${n}%`;
-  $('dxb').style.width = n + '%';
+  const pc = Math.floor(n / FISH.length * 100);
+  $('dxc').textContent = `${n}/${FISH.length}種　${pc}%`;
+  $('dxb').style.width = pc + '%';
   const list = FISH.filter(f => tab === 'ALL' || f.r === tab);
   const g = $('dgrid');
   g.innerHTML = list.map(f => {
@@ -666,7 +654,7 @@ function renderDex() {
   const step = () => {
     if (job !== dexJob || !$('dx').classList.contains('on')) return;
     const t0 = performance.now();
-    while (i < list.length && performance.now() - t0 < 24) { imgs[i].src = thumb(list[i], !save.c[list[i].id]); i++; }
+    while (i < list.length && performance.now() - t0 < 24) { imgs[i].src = thumb(list[i]); i++; }
     if (i < list.length) requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
