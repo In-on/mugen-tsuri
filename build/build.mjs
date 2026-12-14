@@ -9,7 +9,7 @@ await esbuild.build({
   outfile: out + '/game.js', legalComments: 'none',
 });
 cpSync('../game/index.html', out + '/index.html');
-cpSync('../game/assets/scene.json', out + '/assets/scene.json');
+cpSync('../game/assets/scene.glb', out + '/assets/scene.glb');
 cpSync('../game/fish', out + '/fish', { recursive: true });
 cpSync('../game/thumbs', out + '/thumbs', { recursive: true });
 console.log('built');

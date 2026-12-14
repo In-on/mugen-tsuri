@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { Water } from 'three/addons/objects/Water.js';
-import { Sky } from 'three/addons/objects/Sky.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { FISH, RARITY, RANKS, buildFish, loadFish, rollFish, thumbURL } from './fish.js';
@@ -9,6 +8,8 @@ import { initAudio, SFX, setSound, soundOn } from './audio.js';
 const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const UNLOCK = 30;
+// 確認用: ?force=SR などで最低レア度を指定できる
+const FORCE = (/[?&]force=(N|R|SR|UR|LR)/.exec(location.search) || [])[1] || 'N';
 
 // ---------------- save ----------------
 const KEY = 'mugen-tsuri-v2';
@@ -21,25 +22,45 @@ const found = () => Object.keys(save.c).length;
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = .5;
+renderer.toneMappingExposure = 1.0;
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0x9fbcd2, .00005);
+scene.fog = new THREE.FogExp2(0xb9dcff, .0021);
 const camera = new THREE.PerspectiveCamera(62, 1, .05, 30000);
 camera.position.set(0, 3.0, .4);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 
-const sun = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - 13), THREE.MathUtils.degToRad(166));
-const sky = new Sky(); sky.scale.setScalar(20000);
-const su = sky.material.uniforms;
-su.turbidity.value = 2.6; su.rayleigh.value = 2.2; su.mieCoefficient.value = .004; su.mieDirectionalG.value = .86;
-su.sunPosition.value.copy(sun);
+const sun = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - 42), THREE.MathUtils.degToRad(35));
+// 幻想的な青空（グラデーションのドーム）
+const skyU = { top: { value: new THREE.Color(0x2a5fd6) }, mid: { value: new THREE.Color(0x63a2f0) }, hor: { value: new THREE.Color(0xd8efff) }, tint: { value: new THREE.Color(0x000000) }, tk: { value: 0 } };
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyU,
+  vertexShader: 'varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}',
+  fragmentShader: `uniform vec3 top,mid,hor,tint;uniform float tk;varying vec3 vP;
+  void main(){float h=max(vP.y,0.);vec3 c=mix(hor,mid,smoothstep(0.,.22,h));c=mix(c,top,smoothstep(.22,.85,h));
+  c=mix(c,tint*(.25+.5*h),tk);gl_FragColor=vec4(c,1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  }`,
+});
+const sky = new THREE.Mesh(new THREE.SphereGeometry(15000, 32, 16), skyMat);
 const pm = new THREE.PMREMGenerator(renderer);
-{ const es = new THREE.Scene(); es.add(sky); scene.environment = pm.fromScene(es).texture; }
+{ const es = new THREE.Scene(); const s2 = sky.clone(); es.add(s2); scene.environment = pm.fromScene(es).texture; }
 scene.add(sky);
+// 月
+{
+  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+  const g = x.createRadialGradient(128, 128, 60, 128, 128, 128); g.addColorStop(0, 'rgba(230,240,255,.5)'); g.addColorStop(1, 'rgba(230,240,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+  x.fillStyle = '#eef3ff'; x.beginPath(); x.arc(128, 128, 70, 0, 7); x.fill();
+  for (let i = 0; i < 18; i++) { x.fillStyle = `rgba(150,165,200,${rnd(.15, .35)})`; const a = rnd(0, 7), r = rnd(0, 55); x.beginPath(); x.arc(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, rnd(4, 14), 0, 7); x.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, fog: false, transparent: true, depthWrite: false, opacity: .95 }));
+  moon.position.set(3800, 4200, -9000); moon.scale.setScalar(2600); scene.add(moon);
+}
 
-scene.add(new THREE.HemisphereLight(0xcfe3ff, 0x40504a, .9));
-const sunL = new THREE.DirectionalLight(0xffe2c0, 3.2); sunL.position.copy(sun).multiplyScalar(100); scene.add(sunL);
+scene.add(new THREE.HemisphereLight(0xe2f0ff, 0x5a7050, 1.25));
+const sunL = new THREE.DirectionalLight(0xfff4e2, 2.4); sunL.position.copy(sun).multiplyScalar(100); scene.add(sunL);
 
 // procedural tileable water normals
 function waterNormals() {
@@ -64,10 +85,14 @@ function waterNormals() {
 }
 const water = new Water(new THREE.PlaneGeometry(30000, 30000), {
   textureWidth: 512, textureHeight: 512, waterNormals: waterNormals(), sunDirection: sun.clone(),
-  sunColor: 0xfff0d0, waterColor: 0x08324a, distortionScale: 3.4, fog: true,
+  sunColor: 0x8fd0f0, waterColor: 0x0b92c4, distortionScale: 1.6, fog: true, alpha: 1,
 });
 water.rotation.x = -Math.PI / 2;
-water.material.uniforms.size.value = 1.6;
+// 透き通った青緑の湖に見えるよう、反射を弱めて水の色を出す
+water.material.fragmentShader = water.material.fragmentShader
+  .replace('vec3 scatter = max( 0.0, dot( surfaceNormal, eyeDirection ) ) * waterColor;', 'vec3 scatter = ( 0.6 + 0.5 * max( 0.0, dot( surfaceNormal, eyeDirection ) ) ) * waterColor;')
+  .replace('float reflectance = rf0 + ( 1.0 - rf0 ) * pow( ( 1.0 - theta ), 5.0 );', 'float reflectance = ( rf0 + ( 1.0 - rf0 ) * pow( ( 1.0 - theta ), 5.0 ) ) * 0.55;');
+water.material.uniforms.size.value = 2.2;
 scene.add(water);
 
 // clouds
@@ -87,10 +112,10 @@ const clouds = [];
 {
   const texs = [cloudTex(), cloudTex(), cloudTex()];
   for (let i = 0; i < 30; i++) {
-    const m = new THREE.SpriteMaterial({ map: texs[i % 3], transparent: true, opacity: rnd(.45, .8), fog: false, depthWrite: false, color: new THREE.Color(1.9, 1.8, 1.7).multiplyScalar(rnd(.85, 1.05)) });
+    const m = new THREE.SpriteMaterial({ map: texs[i % 3], transparent: true, opacity: rnd(.7, .95), fog: false, depthWrite: false, color: new THREE.Color(1.5, 1.5, 1.55).multiplyScalar(rnd(.9, 1.05)) });
     const s = new THREE.Sprite(m);
-    const a = rnd(-Math.PI * .9, Math.PI * .9), r = rnd(5000, 11000);
-    s.position.set(Math.sin(a) * r, rnd(1400, 3400), -Math.cos(a) * r);
+    const a = rnd(-Math.PI * .9, Math.PI * .9), r = rnd(4000, 9000);
+    s.position.set(Math.sin(a) * r, rnd(900, 2600), -Math.cos(a) * r);
     const w = rnd(1800, 4200); s.scale.set(w, w * .4, 1);
     scene.add(s); clouds.push(s);
   }
@@ -99,7 +124,7 @@ const clouds = [];
 // seagulls
 const gulls = [];
 {
-  const wm = new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: .8, side: THREE.DoubleSide });
+  const wm = new THREE.MeshStandardMaterial({ color: 0xdfe6f0, roughness: .8, side: THREE.DoubleSide });
   const tipM = new THREE.MeshStandardMaterial({ color: 0x3a3e44, roughness: .8, side: THREE.DoubleSide });
   for (let i = 0; i < 6; i++) {
     const g = new THREE.Group();
@@ -113,9 +138,9 @@ const gulls = [];
       tp.rotation.x = -Math.PI / 2; tp.position.y = .002; piv.add(tp);
       wings.push(piv);
     }
-    g.scale.setScalar(1.6);
+    g.scale.setScalar(1.2);
     scene.add(g);
-    gulls.push({ g, wings, r: rnd(25, 70), h: rnd(12, 30), sp: rnd(.08, .16) * (Math.random() < .5 ? -1 : 1), ph: rnd(0, 6.28), cx: rnd(-40, 40), cz: rnd(-120, -50), f: rnd(5, 7) });
+    gulls.push({ g, wings, r: rnd(30, 80), h: rnd(18, 45), sp: rnd(.08, .16) * (Math.random() < .5 ? -1 : 1), ph: rnd(0, 6.28), cx: rnd(-50, 50), cz: rnd(-110, -50), f: rnd(5, 7) });
   }
 }
 
@@ -148,13 +173,45 @@ function boxUV(geo) {
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
 }
 
+// 滝の流れる水（縦すじのテクスチャをスクロール）
+function fallTex() {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 512; const x = c.getContext('2d');
+  x.fillStyle = 'rgba(200,232,255,.55)'; x.fillRect(0, 0, 128, 512);
+  for (let i = 0; i < 260; i++) {
+    const px = rnd(0, 128), py = rnd(-100, 512), l = rnd(40, 200), w = rnd(1, 4);
+    const g = x.createLinearGradient(0, py, 0, py + l); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.5, `rgba(255,255,255,${rnd(.4, .95)})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(px, py, w, l); x.fillRect(px, py + 512, w, l); x.fillRect(px, py - 512, w, l);
+  }
+  x.globalCompositeOperation = 'destination-in'; const e = x.createLinearGradient(0, 0, 128, 0);
+  e.addColorStop(0, 'rgba(0,0,0,0)'); e.addColorStop(.2, 'rgba(0,0,0,1)'); e.addColorStop(.8, 'rgba(0,0,0,1)'); e.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = e; x.fillRect(0, 0, 128, 512);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+const FALL = new THREE.MeshBasicMaterial({ map: fallTex(), transparent: true, opacity: .95, depthWrite: false, side: THREE.DoubleSide, color: 0xf2fbff });
+// 湖の上をただよう光の粒
+const MN = 220, mPos = new Float32Array(MN * 3), mCol = new Float32Array(MN * 3), mSeed = [];
+for (let i = 0; i < MN; i++) {
+  mPos[i * 3] = rnd(-45, 45); mPos[i * 3 + 1] = rnd(.5, 9); mPos[i * 3 + 2] = rnd(-70, -4);
+  const c = new THREE.Color().setHSL(Math.random() < .7 ? rnd(.55, .66) : rnd(.1, .15), .9, .75); mCol.set([c.r, c.g, c.b], i * 3); mSeed.push(rnd(0, 6.28));
+}
+const mGeo = new THREE.BufferGeometry(); mGeo.setAttribute('position', new THREE.BufferAttribute(mPos, 3)); mGeo.setAttribute('color', new THREE.BufferAttribute(mCol, 3));
+const motes = new THREE.Points(mGeo, new THREE.PointsMaterial({ size: .35, map: radialTex0(), vertexColors: true, transparent: true, opacity: .85, depthWrite: false, blending: THREE.AdditiveBlending }));
+scene.add(motes);
+function radialTex0() {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.3, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+
 // ---------------- load Blender scene ----------------
 const rodPivot = new THREE.Group();
 camera.add(rodPivot);
 rodPivot.position.set(.36, -.6, -.42);
 const ROD = { x: .62, y: .16, z: -.12 };
 rodPivot.rotation.set(ROD.x, ROD.y, ROD.z);
-let rodTip = null, lamp = null;
+let crystBoost = 0;
+let rodTip = null, lamp = null, lampGlow = null, lampLight = null;
+const falls = [], crystGlows = [], floaters = [], fallMists = [];
+let crystalMat = null;
 const loaded = new Promise((res, rej) => {
   const onLoad = g => {
     const root = g.scene;
@@ -168,8 +225,33 @@ const loaded = new Promise((res, rej) => {
         m.color.setHSL(.07, rnd(.12, .25), n === 'WoodDark' ? rnd(.32, .4) : rnd(.62, .74));
         o.material = m;
       }
-      if (n === 'Terrain') { const ga = o.geometry.attributes; if (ga.color_1) o.geometry.setAttribute('color', ga.color_1); o.material.vertexColors = true; o.material.roughness = 1; o.material.metalness = 0; o.material.needsUpdate = true; }
-      if (n === 'LampGlass') { o.material.emissive = new THREE.Color(0xfff0b0); o.material.emissiveIntensity = 3; lamp = o.material; }
+      if (n === 'Terrain') { const ga = o.geometry.attributes; if (ga.color_1) o.geometry.setAttribute('color', ga.color_1); o.material.vertexColors = true; o.material.roughness = 1; o.material.metalness = 0; o.material.flatShading = o.name !== 'Terrain'; o.material.needsUpdate = true; }
+      if (n === 'LampGlass') { o.material.emissive = new THREE.Color(0xffb85a); o.material.emissiveIntensity = 3; lamp = o.material; }
+      if (n === 'Crystal') {
+        o.material = crystalMat = new THREE.MeshStandardMaterial({ color: 0x5f7dff, emissive: 0x4a2fd8, emissiveIntensity: .8, roughness: .1, metalness: .3, transparent: true, opacity: .88, flatShading: true });
+      }
+      if (n === 'Waterfall') { o.material = FALL; o.renderOrder = 2; falls.push(o); }
+    });
+    root.updateMatrixWorld(true);
+    const wp = o => o.getWorldPosition(new THREE.Vector3());
+    root.traverse(o => {
+      if (o.name.startsWith('CGlow')) {
+        const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0x7d95ff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: .7 }));
+        const k = (o.userData && o.userData.s) || 1; s.position.copy(wp(o)); s.scale.setScalar(5 * k); s.userData.base = 5 * k; scene.add(s); crystGlows.push(s);
+      }
+      if (o.name.startsWith('FallBase')) {
+        for (let i = 0; i < 3; i++) {
+          const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xeef8ff, transparent: true, depthWrite: false, opacity: .55 }));
+          s.position.copy(wp(o)).add(new THREE.Vector3(rnd(-3, 3), rnd(0, 2), rnd(-2, 2))); s.scale.setScalar(rnd(9, 14)); s.userData.ph = rnd(0, 6); scene.add(s); fallMists.push(s);
+        }
+      }
+      if (o.name.startsWith('Floater')) floaters.push({ o, y: o.position.y, ph: rnd(0, 6) });
+      if (o.name === 'LampPos') {
+        const p = wp(o);
+        const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xffb35a, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: .8 }));
+        s.position.copy(p); s.scale.setScalar(1.6); scene.add(s); lampGlow = s;
+        const pl = new THREE.PointLight(0xffa850, 6, 9, 1.6); pl.position.copy(p); scene.add(pl); lampLight = pl;
+      }
     });
     const rod = root.getObjectByName('Rod');
     rodTip = root.getObjectByName('RodTip');
@@ -177,17 +259,15 @@ const loaded = new Promise((res, rej) => {
     scene.add(root);
     res();
   };
-  // Blender で書き出した GLB を base64 JSON として受け取り、復元して読み込む
+  // Blender で書き出した GLB を読み込む（進み具合を表示）
   (async () => {
-    const r = await fetch('assets/scene.json');
+    const r = await fetch('assets/scene.glb');
     if (!r.ok) throw new Error('scene ' + r.status);
-    const total = +r.headers.get('content-length') || 4.6e6, rd = r.body.getReader(), chunks = [];
+    const total = +r.headers.get('content-length') || 4.8e6, rd = r.body.getReader(), chunks = [];
     let got = 0;
-    for (;;) { const { done, value } = await rd.read(); if (done) break; chunks.push(value); got += value.length; $('load').textContent = `海を準備中… ${Math.min(99, Math.round(got / total * 100))}%`; }
+    for (;;) { const { done, value } = await rd.read(); if (done) break; chunks.push(value); got += value.length; $('load').textContent = `釣り場を準備中… ${Math.min(99, Math.round(got / total * 100))}%`; }
     const all = new Uint8Array(got); let o = 0; for (const c of chunks) { all.set(c, o); o += c.length; }
-    const txt = new TextDecoder().decode(all);
-    const bin = Uint8Array.from(atob(JSON.parse(txt).data), c => c.charCodeAt(0));
-    new GLTFLoader().parse(bin.buffer, '', onLoad, rej);
+    new GLTFLoader().parse(all.buffer, '', onLoad, rej);
   })().catch(rej);
 });
 
@@ -257,15 +337,68 @@ const pillarMat = new THREE.ShaderMaterial({
 });
 const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.2, 80, 32, 1, true), pillarMat);
 pillar.position.y = 40; pillar.visible = false; scene.add(pillar);
+// 衝撃波リング
+function shockwave(p, col, size = 25, dur = .9) {
+  const m = new THREE.Mesh(new THREE.RingGeometry(.85, 1, 64), new THREE.MeshBasicMaterial({ color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  m.rotation.x = -Math.PI / 2; m.position.set(p.x, .15, p.z); scene.add(m);
+  return tween(dur, k => { m.scale.setScalar(1 + size * eo(k)); m.material.opacity = 1 - k; }).then(() => { scene.remove(m); m.geometry.dispose(); });
+}
+// 放射状の光（後光）
+const RAYS = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+  x.translate(128, 128);
+  for (let i = 0; i < 24; i++) {
+    x.rotate(Math.PI * 2 / 24); const g = x.createLinearGradient(0, 0, 128, 0);
+    g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g;
+    x.beginPath(); x.moveTo(0, 0); x.lineTo(128, i % 2 ? -6 : -12); x.lineTo(128, i % 2 ? 6 : 12); x.fill();
+  }
+  return new THREE.CanvasTexture(c);
+})();
+function rays(p, col, size = 30, dur = 1.6) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: RAYS, color: col, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }));
+  s.position.copy(p); s.position.y += 2; scene.add(s);
+  return tween(dur, k => { s.scale.setScalar(size * (.3 + .7 * eo(Math.min(1, k * 2)))); s.material.rotation = k * 1.5; s.material.opacity = k < .7 ? 1 : (1 - k) / .3; }, t => t, true).then(() => scene.remove(s));
+}
+// 稲妻のような連続フラッシュ
+async function lightning(col, n = 3) {
+  for (let i = 0; i < n; i++) { flash(i % 2 ? '#fff' : col, rnd(.35, .7), .18); SFX.thunder(.6); shake = Math.max(shake, 1); await wait(rnd(.12, .3)); }
+}
+const yawTo = p => Math.atan2(-p.x, -p.z);
+// レア度が高いときの「前ぶれ」演出：鼓動・ズーム・空の色・水面のざわめき
+async function omen(b, r) {
+  const ri = RANKS.indexOf(r), col = colOf(r), dur = 1.5 + (ri - 2) * .8;
+  skyU.tint.value.copy(col).multiplyScalar(.5);
+  msg(ri >= 4 ? '湖全体がざわめいている…!!' : ri >= 3 ? '水面の下で何かが光っている…!' : '何かが近づいてくる…', rc(r), true, 0);
+  SFX.heartbeat(dur, ri); vib([40, 300, 40, 250, 40, 200, 40]);
+  edge(rc(r), true, ri >= 4);
+  const y0 = yawT;
+  let next = 0;
+  await tween(dur, (k, raw) => {
+    fovMul = 1 - .28 * eio(k); skyTint = (ri >= 3 ? .75 : .4) * k; crystBoost = k * (ri - 1);
+    yawT = y0 + (yawTo(b.pos) - y0) * eio(k); pitchT = -.13 - .06 * k;
+    if (raw * dur > next) { next += Math.max(.12, .4 - k * .3); ripple(b.pos, .8 + k * 1.5); spray(b.pos, 4 + ri * 2, col, .5, 2 + k * 3); }
+    b.sink = Math.sin(T * 25) * .05 * k;
+    shake = Math.max(shake, k * .18 * (ri - 1));
+  });
+  clearMsg();
+}
+function calmDown() {
+  const f0 = fovMul, s0 = skyTint, c0 = crystBoost;
+  timeScale = 1;
+  yawT = 0; pitchT = -.13;
+  return tween(.8, k => { fovMul = f0 + (1 - f0) * k; skyTint = s0 * (1 - k); crystBoost = c0 * (1 - k); }, t => t, true);
+}
 
 // ---------------- tween system ----------------
 const tweens = new Set();
-const tween = (dur, fn, ease = t => t) => new Promise(res => tweens.add({ t: 0, dur, fn, ease, res }));
+const tween = (dur, fn, ease = t => t, real = false) => new Promise(res => tweens.add({ t: 0, dur, fn, ease, res, real }));
 const wait = s => tween(s, () => { });
 const eo = t => 1 - (1 - t) ** 3, eio = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
 
 // ---------------- camera look ----------------
 let yaw = 0, pitch = -.13, yawT = 0, pitchT = -.13, shake = 0;
+// 演出用: 体の前後・上下の傾き・ズーム・スローモーション・空の色
+let camLean = 0, camTilt = 0, fovMul = 1, timeScale = 1, skyTint = 0, baseFov = 62;
 {
   let drag = null;
   // タッチ / マウス両対応（古いiOSは Pointer Events がない）
@@ -284,7 +417,7 @@ let yaw = 0, pitch = -.13, yawT = 0, pitchT = -.13, shake = 0;
 function resize() {
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h, false); camera.aspect = w / h;
-  camera.fov = w < h ? 72 : 58; camera.updateProjectionMatrix();
+  baseFov = camera.fov = w < h ? 72 : 58; camera.updateProjectionMatrix();
   resizeRV();
 }
 addEventListener('resize', resize);
@@ -295,12 +428,15 @@ const tipW = new THREE.Vector3(), tmp = new THREE.Vector3();
 let T = 0;
 const waveH = (x, z, t) => .07 * Math.sin(t * 1.3 + x * .35) + .05 * Math.sin(t * .9 + z * .45 + 1.7);
 function loop() {
-  const dt = Math.min(clock.getDelta(), .05); T += dt;
-  for (const tw of [...tweens]) { tw.t += dt; const k = Math.min(tw.t / tw.dur, 1); tw.fn(tw.ease(k), k); if (k >= 1) { tweens.delete(tw); tw.res(); } }
+  const rdt = Math.min(clock.getDelta(), .05), dt = rdt * timeScale; T += dt;
+  for (const tw of [...tweens]) { tw.t += tw.real ? rdt : dt; const k = Math.min(tw.t / tw.dur, 1); tw.fn(tw.ease(k), k); if (k >= 1) { tweens.delete(tw); tw.res(); } }
   water.material.uniforms.time.value += dt * .55;
   yaw += (yawT - yaw) * .12; pitch += (pitchT - pitch) * .12;
   shake *= .9;
-  camera.rotation.set(pitch + Math.sin(T * .7) * .006 + rnd(-1, 1) * shake * .02, yaw + Math.sin(T * .5) * .008 + rnd(-1, 1) * shake * .02, Math.sin(T * .6) * .004);
+  const fv = baseFov * fovMul; if (Math.abs(camera.fov - fv) > .01) { camera.fov = fv; camera.updateProjectionMatrix(); }
+  skyU.tk.value = skyTint; scene.fog.color.setHex(0xb9dcff).lerp(skyU.tint.value, skyTint * .6);
+  camera.position.z = .4 - camLean;
+  camera.rotation.set(pitch + camTilt + Math.sin(T * .7) * .006 + rnd(-1, 1) * shake * .02, yaw + Math.sin(T * .5) * .008 + rnd(-1, 1) * shake * .02, Math.sin(T * .6) * .004);
   camera.position.y = 3.0 + Math.sin(T * .8) * .012;
   for (const c of clouds) c.position.x += dt * 4;
   for (const b of gulls) {
@@ -310,7 +446,15 @@ function loop() {
     const fl = Math.sin(T * b.f + b.ph) * (Math.sin(T * .4 + b.ph) > .2 ? .55 : .08);
     b.wings[0].rotation.z = -fl; b.wings[1].rotation.z = fl;
   }
-  if (lamp) lamp.emissiveIntensity = 1.5 + 2.5 * Math.max(0, Math.sin(T * 1.4)) ** 6;
+  if (lamp) { const fl = .85 + .15 * Math.sin(T * 13) * Math.sin(T * 7.3); lamp.emissiveIntensity = 3 * fl; if (lampGlow) lampGlow.material.opacity = .75 * fl; if (lampLight) lampLight.intensity = 6 * fl; }
+  FALL.map.offset.y -= dt * .9;
+  for (const m of fallMists) { m.material.opacity = .4 + .15 * Math.sin(T * 1.3 + m.userData.ph); }
+  const cg = 1 + crystBoost;
+  for (const s of crystGlows) { const k = .85 + .15 * Math.sin(T * 1.7 + s.position.x); s.scale.setScalar(s.userData.base * k * (1 + crystBoost * .8)); s.material.opacity = Math.min(1, .55 * k * cg); }
+  if (crystalMat) crystalMat.emissiveIntensity = .55 + .2 * Math.sin(T * 1.7) + crystBoost * 1.5;
+  for (const f of floaters) { f.o.position.y = f.y + Math.sin(T * .35 + f.ph) * 2.2; f.o.rotation.y += dt * .01; }
+  for (let i = 0; i < MN; i++) { const s = mSeed[i]; mPos[i * 3] += Math.sin(T * .3 + s) * dt * .4; mPos[i * 3 + 1] += Math.cos(T * .4 + s * 2) * dt * .25; }
+  mGeo.attributes.position.needsUpdate = true; motes.material.opacity = .6 + .25 * Math.sin(T * 2);
   // bobbers & lines
   camera.updateMatrixWorld(true);
   if (rodTip) rodTip.getWorldPosition(tipW);
@@ -383,24 +527,53 @@ const showCtl = v => $('ctl').classList.toggle('off', !v);
 
 // ---------------- fishing sequences ----------------
 async function cast(bs, targets) {
+  // ① 大きく振りかぶる：竿を肩の後ろまで倒し、体も少しのけぞる
+  SFX.windup();
+  await tween(.42, k => {
+    const e = eio(k);
+    rodPivot.rotation.x = ROD.x + 1.7 * e; rodPivot.rotation.z = ROD.z - .45 * e; rodPivot.rotation.y = ROD.y + .25 * e;
+    rodPivot.position.x = .36 + .14 * e; rodPivot.position.y = -.6 + .18 * e;
+    camLean = -.12 * e; camTilt = .12 * e;
+  });
+  await wait(.07);
+  // ② 一気に振り抜く
   SFX.whoosh();
-  // rod swing back then forward
-  await tween(.25, k => rodPivot.rotation.x = ROD.x + .7 * eo(k));
-  await tween(.16, k => rodPivot.rotation.x = ROD.x + .7 - 1.1 * k);
+  await tween(.14, k => {
+    const e = k * k;
+    rodPivot.rotation.x = ROD.x + 1.7 - 2.5 * e; rodPivot.rotation.z = ROD.z - .45 + .6 * e; rodPivot.rotation.y = ROD.y + .25 - .35 * e;
+    rodPivot.position.x = .5 - .2 * e; rodPivot.position.y = -.42 - .12 * e;
+    camLean = -.12 + .4 * e; camTilt = .12 - .26 * e;
+  });
+  shake = .7; vib(35);
   camera.updateMatrixWorld(true); rodTip.getWorldPosition(tipW);
   const start = tipW.clone();
   bs.forEach((b, i) => { b.g.visible = true; b.state = 'fly'; b.taut = 0; b.sink = 0; b.glow.material.opacity = 0; b.pos.copy(start); });
-  tween(.4, k => rodPivot.rotation.x = ROD.x - .4 + .4 * eo(k));
-  await Promise.all(bs.map((b, i) => wait(i * .07).then(() => tween(.9 + rnd(0, .2), k => {
-    b.pos.lerpVectors(start, targets[i], k); b.pos.y = THREE.MathUtils.lerp(start.y, 0, k) + Math.sin(Math.PI * k) * (6 + targets[i].distanceTo(start) * .15);
+  // ③ 振り抜いた後、竿がビヨンとしなって戻る
+  tween(1.1, k => {
+    const w = Math.sin(k * 30) * .14 * (1 - k) ** 1.5;
+    rodPivot.rotation.x = ROD.x - .8 * (1 - eo(k)) + w; rodPivot.rotation.z = ROD.z + .15 * (1 - eo(k)); rodPivot.rotation.y = ROD.y - .1 * (1 - eo(k));
+    rodPivot.position.x = .3 + .06 * eo(k); rodPivot.position.y = -.54 - .06 * (1 - eo(k));
+    camLean = .28 * (1 - eo(k)); camTilt = -.14 * (1 - eo(k));
+  });
+  SFX.lineOut(1.1);
+  await Promise.all(bs.map((b, i) => wait(i * .06).then(() => tween(1.15 + rnd(0, .2), k => {
+    b.pos.lerpVectors(start, targets[i], k); b.pos.y = THREE.MathUtils.lerp(start.y, 0, k) + Math.sin(Math.PI * k) * (9 + targets[i].distanceTo(start) * .22);
+    if (Math.random() < .5) spray(b.pos, 1, new THREE.Color(.8, .9, 1), .2, .3);
   }, t => t).then(() => {
-    b.state = 'float'; ripple(b.pos); spray(b.pos, 18, new THREE.Color(1, 1, 1), 1.2, 2.5); SFX.splash(.5);
+    b.state = 'float'; ripple(b.pos, 1.3); spray(b.pos, 40, new THREE.Color(1, 1, 1), 1.6, 3.5); if (i < 3) SFX.splash(.45);
   }))));
+  rodPivot.rotation.set(ROD.x, ROD.y, ROD.z); rodPivot.position.set(.36, -.6, -.42); camLean = 0; camTilt = 0;
 }
-async function bite(b, col) {
+async function bite(b, col, big = 0) {
   for (let i = 0; i < 2; i++) { await tween(.12, k => b.sink = Math.sin(Math.PI * k) * .12); await wait(rnd(.2, .45)); }
   SFX.plop(); ripple(b.pos, 1.3); spray(b.pos, 30, col || new THREE.Color(1, 1, 1), 1.5, 3);
   await tween(.15, k => b.sink = .3 * k);
+  if (big) {
+    // 大物：竿が強く引き込まれ、ドラグが鳴る
+    SFX.drag(.9 + big * .3, 1); SFX.splash(.9 + big * .3); shake = 1.3 + big * .3; vib([80, 30, 200]);
+    spray(b.pos, 60 + big * 30, col, 2.5, 5); ripple(b.pos, 2.5); shockwave(b.pos, col, 10 + big * 6);
+    await tween(.35, k => { rodPivot.rotation.x = ROD.x - .55 * Math.sin(Math.PI * k) + Math.sin(k * 50) * .04; camLean = .25 * Math.sin(Math.PI * k); });
+  }
 }
 function glowTo(b, col, op = 1) {
   b.glow.material.color.copy(col);
@@ -427,7 +600,10 @@ async function reelAndJump(b, f, first, many = false) {
     SFX.rise(1.4 + long);
   }
   edge(rc(first), ri >= 1);
-  SFX.reel(1.6 + long); SFX.roll(1.6 + long);
+  SFX.reel(1.6 + long, ri); SFX.roll(1.6 + long);
+  if (ri >= 2) { SFX.drag(.6, .8); setTimeout(() => SFX.drag(.5, .7), 900); }
+  if (ri >= 3) lightning(rc(r), ri >= 4 ? 4 : 2);
+  let nextBolt = .6;
   const tot = 1.7 + long;
   let upgraded = first === r;
   await tween(tot, (k, raw) => {
@@ -438,9 +614,11 @@ async function reelAndJump(b, f, first, many = false) {
     if (Math.random() < .5) spray(b.pos, 1, colOf(first), 1, 2);
     pillar.position.x = b.pos.x; pillar.position.z = b.pos.z;
     shake = Math.max(shake, .3 + ri * .25);
+    if (ri >= 3 && raw * tot > nextBolt) { nextBolt += rnd(.5, .8); flash(Math.random() < .5 ? rc(r) : '#fff', rnd(.2, .45), .15); }
+    if (ri >= 2) { yawT += (yawTo(b.pos) - yawT) * .05; }
     if (!upgraded && raw > .55) {
       upgraded = true;
-      flash('#fff', .85, .5); vib([60, 40, 120]); SFX.hit();
+      flash('#fff', .85, .5); vib([60, 40, 120]); SFX.hit(); SFX.boom(.8); shockwave(b.pos, colOf(r), 30); rays(b.pos, colOf(r), 40);
       msg(r === 'LR' ? '伝説の気配…!!' : '!?', rc(r), false, 1);
       pillarMat.uniforms.col.value.copy(colOf(r)); pillarMat.uniforms.rb.value = r === 'LR' ? 1 : 0;
       pillar.visible = true; pillarMat.uniforms.a.value = 1; pillar.scale.y = 1.3;
@@ -456,11 +634,16 @@ async function reelAndJump(b, f, first, many = false) {
   const size = ri >= 3 ? 3 : ri === 2 ? 1.6 : 1;
   jumpFish.scale.setScalar(size); scene.add(jumpFish);
   const a = b.pos.clone().setY(-.6), top = new THREE.Vector3(b.pos.x * .6, 3.2 + size * .7, b.pos.z * .75), end = new THREE.Vector3(0, 3.1, -1.2);
-  SFX.splash(1.2); spray(b.pos, 90, colOf(r), 2.5, 7); spray(b.pos, 60, new THREE.Color(1, 1, 1), 2, 6); ripple(b.pos, 2);
+  SFX.splash(1.2 + ri * .25); spray(b.pos, 90 + ri * 40, colOf(r), 2.5 + ri * .5, 7 + ri * 2); spray(b.pos, 60 + ri * 40, new THREE.Color(1, 1, 1), 2, 6 + ri * 2); ripple(b.pos, 2 + ri);
+  if (ri >= 2) { SFX.boom(.5 + ri * .2); shockwave(b.pos, colOf(r), 20 + ri * 10); rays(b.pos, colOf(r), 30 + ri * 15, 2); }
+  if (ri >= 3) { spray(b.pos, 160, new THREE.Color(1, 1, 1), 1.2, 16); }
   vib(80);
   const prev = new THREE.Vector3();
   let flashed = false;
-  await tween(1.25, k => {
+  const slow = ri >= 3, trail = colOf(r);
+  await tween(1.25 + (slow ? .2 : 0), k => {
+    timeScale = slow && k > .42 && k < .62 ? .22 : 1;
+    if (ri >= 2) { fovMul += ((ri >= 3 ? .7 : .82) - fovMul) * .08; yawT += (yawTo(jumpFish.position) - yawT) * .1; spray(jumpFish.position, ri, trail, .4, .6); }
     prev.copy(jumpFish.position);
     if (k < .6) { const t = k / .6; jumpFish.position.lerpVectors(a, top, eo(t)); jumpFish.position.y = a.y + (top.y - a.y) * Math.sin(t * Math.PI / 2); }
     else { const t = (k - .6) / .4; jumpFish.position.lerpVectors(top, end, t * t); }
@@ -468,6 +651,7 @@ async function reelAndJump(b, f, first, many = false) {
     jumpFish.rotateZ(Math.sin(T * 10) * .1);
     if (k > .85 && !flashed) { flashed = true; flash(r === 'LR' ? '#ffe9ff' : '#fff', 1, .7); }
   });
+  timeScale = 1;
   scene.remove(jumpFish); jumpFish = null;
   pillar.visible = false; edge('#fff', false);
   rodPivot.rotation.x = ROD.x;
@@ -482,20 +666,22 @@ function record(f) {
 async function fishOnce() {
   if (busy) return; busy = true; showCtl(false); clearMsg();
   const before = found();
-  const f = rollFish(), r = f.r, first = hintFor(r);
+  const f = rollFish(FORCE), r = f.r, first = hintFor(r);
   loadFish(f);
   const b = bobbers[0];
-  await cast([b], [new THREE.Vector3(rnd(-4, 4), 0, rnd(-28, -21))]);
+  await cast([b], [new THREE.Vector3(rnd(-2.2, 2.5), 0, rnd(-29, -22))]);
   msg('アタリを待っています…', '#fff', true, 0);
   await wait(rnd(1.2, 2.2));
   if (RANKS.indexOf(first) >= 1) { glowTo(b, colOf(first), .9); SFX.newbie(); }
   await wait(.7);
   clearMsg();
-  await bite(b, colOf(first));
+  if (RANKS.indexOf(first) >= 2) await omen(b, first);
+  await bite(b, colOf(first), Math.max(0, RANKS.indexOf(first) - 1));
   SFX.hit(); vib([100, 50, 100]); shake = 1;
-  msg('HIT!', RANKS.indexOf(first) >= 1 ? rc(first) : '#fff', false, 1);
+  msg(first === 'LR' ? '超大物 HIT!!!' : RANKS.indexOf(first) >= 2 ? '大物 HIT!!' : 'HIT!', RANKS.indexOf(first) >= 1 ? rc(first) : '#fff', false, 1);
   await wait(.4);
   await reelAndJump(b, f, first);
+  calmDown(); edge('#fff', false);
   const isNew = record(f);
   await reveal(f, isNew, true);
   afterCatch(before);
@@ -523,6 +709,7 @@ async function fishTen() {
     await wait(.17);
   }
   const best = list.reduce((a, f) => RANKS.indexOf(f.r) > RANKS.indexOf(a.r) ? f : a);
+  if (RANKS.indexOf(best.r) >= 2) await omen(bobbers[list.indexOf(best)], hintFor(best.r));
   SFX.hit(); shake = 1.2; vib([100, 50, 200]);
   msg('大漁!!', rc(best.r), false, 1.2);
   await wait(.8);
@@ -530,6 +717,7 @@ async function fishTen() {
   const bi = list.indexOf(best), bb = bobbers[bi];
   for (const b of bobbers) if (b !== bb) { b.taut = 1; tween(1.2, k => { b.pos.z += .25; b.pos.y = -.2; }).then(() => { b.g.visible = false; b.state = 'off'; }); }
   await reelAndJump(bb, best, hintFor(best.r), true);
+  calmDown(); edge('#fff', false);
   const flags = list.map(f => record(f)); // NEW only on the first copy in this batch
   await results(list, flags);
   afterCatch(before);
