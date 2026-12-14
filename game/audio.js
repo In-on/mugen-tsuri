@@ -19,9 +19,14 @@ export function initAudio() {
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
   try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
   ctx.resume();
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) ctx.resume(); });
-  addEventListener('touchend', () => { if (ctx.state !== 'running') ctx.resume(); });
-  addEventListener('mousedown', () => { if (ctx.state !== 'running') ctx.resume(); });
+  // 別の画面・アプリに切り替えたら音を止め、戻ったら再開する
+  const hide = () => { if (ctx.state === 'running') ctx.suspend(); };
+  const show = () => { if (!document.hidden && ctx.state !== 'running') ctx.resume(); };
+  document.addEventListener('visibilitychange', () => { document.hidden ? hide() : show(); });
+  addEventListener('pagehide', hide); addEventListener('blur', hide);
+  addEventListener('pageshow', show); addEventListener('focus', show);
+  addEventListener('touchend', show);
+  addEventListener('mousedown', show);
   const comp = ctx.createDynamicsCompressor(); comp.connect(ctx.destination);
   master = gain(on ? 1 : 0, comp);
   amb = gain(.9, master); sfx = gain(.8, master);
