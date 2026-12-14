@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>潮騒フィッシング</title>
+<meta name="claude:search" content="一人称視点の3D海釣りゲーム。ボタンを押すだけで魚が釣れ、ガチャのようなレアリティ演出（N・R・SR・UR・LR）で100種類の魚を集めて図鑑を埋める。夕方の海、桟橋、島、灯台、波音やカモメの環境音つき。図鑑が30種に達すると10連釣りが解放される。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{--rc:#fff;--ink:#fff;color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b2233;color:var(--ink);font:16px/1.4 "M PLUS Rounded 1c",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+#c{position:fixed;top:0;right:0;bottom:0;left:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#hud{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;background:linear-gradient(#0008,#0000);pointer-events:none}
+#hud>*{pointer-events:auto}
+.logo{font-family:"Dela Gothic One";font-size:19px;letter-spacing:.02em;text-shadow:0 2px 6px #0009;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{height:44px;padding:0 14px;border-radius:22px;background:#0a1e2ccc;border:1px solid #ffffff30;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);font-weight:800;font-size:15px;display:flex;align-items:center;gap:4px}
+.pill b{font-size:18px;color:#ffd75a}
+#ctl{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;align-items:flex-end;gap:16px;padding:12px 16px calc(env(safe-area-inset-bottom) + 22px);background:linear-gradient(#0000,#0007);transition:opacity .3s,transform .3s}
+#ctl.off{opacity:0;transform:translateY(40px);pointer-events:none}
+#b1{width:116px;height:116px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe37a,#ff9d1c 55%,#e0560c);box-shadow:0 6px 0 #a33a06,0 12px 26px #0008,inset 0 -6px 12px #0003;font-family:"Dela Gothic One";font-size:30px;text-shadow:0 2px 0 #a33a06;animation:pulse 1.8s ease-in-out infinite}
+#b1:active{transform:translateY(4px);box-shadow:0 2px 0 #a33a06,0 6px 14px #0008}
+#b10{height:80px;min-width:110px;padding:0 14px;border-radius:22px;background:linear-gradient(160deg,#c78bff,#6a3dff 60%,#3a1fb0);box-shadow:0 5px 0 #2a1380,0 10px 22px #0008;font-family:"Dela Gothic One";font-size:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15}
+#b10 small{font-family:"M PLUS Rounded 1c";font-weight:800;font-size:13px;opacity:.9}
+#b10.lock{background:#2a3644;box-shadow:0 5px 0 #151d26,0 10px 22px #0008;color:#9fb0c0}
+#b10:not(.lock):active{transform:translateY(4px)}
+@keyframes pulse{50%{transform:scale(1.05)}}
+#msg{position:fixed;left:0;right:0;top:34%;text-align:center;font-family:"Dela Gothic One";font-size:64px;line-height:1.05;pointer-events:none;opacity:0;text-shadow:0 4px 0 #0006,0 0 30px var(--mc,#fff)}
+#msg.small{font-family:"M PLUS Rounded 1c";font-weight:800;font-size:18px;text-shadow:0 2px 6px #000;top:26%}
+#msg.show{animation:pop .5s cubic-bezier(.2,1.6,.4,1) forwards}
+#msg.small.show{animation:fadein .4s forwards}
+@keyframes pop{0%{opacity:0;transform:scale(2.4)}100%{opacity:1;transform:scale(1)}}
+@keyframes fadein{to{opacity:1}}
+#flash{position:fixed;top:0;right:0;bottom:0;left:0;background:#fff;opacity:0;pointer-events:none}
+#edge{position:fixed;top:0;right:0;bottom:0;left:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 80px 20px var(--rc);transition:opacity .4s}
+#edge.lr{animation:hue 1.2s linear infinite}
+@keyframes hue{to{filter:hue-rotate(360deg)}}
+.ov{position:fixed;top:0;right:0;bottom:0;left:0;display:none;flex-direction:column;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 14px)}
+.ov.on{display:flex}
+#start{background:radial-gradient(ellipse at 50% 30%,#1d5a7acc,#061722f2);text-align:center;gap:18px}
+#start h1{font-family:"Dela Gothic One";font-size:46px;line-height:1.05;margin:0;text-shadow:0 4px 20px #000}
+#start p{margin:0;font-size:16px;opacity:.85;max-width:32ch}
+#go{padding:16px 34px;border-radius:30px;background:#ffb21c;color:#3a1800;font-weight:800;font-size:19px;box-shadow:0 5px 0 #a35a06}
+#load{font-weight:800;opacity:.8}
+/* reveal */
+#rv{z-index:10;--rcd:#222;--rca:#fff4;background:radial-gradient(circle at 50% 42%,var(--rcd) 0%,#050a12 72%);overflow:hidden}
+#rv .rays{position:absolute;left:50%;top:42%;width:260vmax;height:260vmax;margin:-130vmax;background:repeating-conic-gradient(from 0deg,var(--rca) 0 6deg,transparent 6deg 18deg);animation:spin 14s linear infinite;mask:radial-gradient(circle,#000 8%,transparent 46%);-webkit-mask:radial-gradient(circle,#000 8%,transparent 46%)}
+#rv.lr .rays{animation:spin 14s linear infinite,hue 2s linear infinite}
+#rv.lr.rv-in .rk{animation:pop .6s .2s cubic-bezier(.2,1.6,.4,1) forwards,hue 2s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#fc{position:absolute;left:0;top:6%;width:100%;height:62%}
+#rv .card{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 64px);text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px}
+.stars{font-size:26px;letter-spacing:4px;color:var(--rc);text-shadow:0 0 12px var(--rc);min-height:34px}
+.stars i{display:inline-block;font-style:normal;opacity:0;animation:star .35s cubic-bezier(.2,1.8,.4,1) forwards}
+@keyframes star{from{opacity:0;transform:scale(3) rotate(-90deg)}to{opacity:1;transform:none}}
+.rk{font-family:"Dela Gothic One";font-size:58px;line-height:1;color:var(--rc);text-shadow:0 0 24px var(--rc),0 4px 0 #0008;opacity:0}
+.rv-in .rk{animation:pop .6s .2s cubic-bezier(.2,1.6,.4,1) forwards}
+#rv.lr .rk{background:linear-gradient(90deg,#ff5a5a,#ffd84a,#5aff8a,#4ac8ff,#c45aff,#ff5a5a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.nm{font-family:"Dela Gothic One";font-size:34px;line-height:1.1;text-shadow:0 3px 12px #000;opacity:0;padding:0 10px}
+.rv-in .nm{animation:fadein .5s .7s forwards}
+.no{font-weight:800;opacity:.75;font-size:14px}
+.newb{position:absolute;right:8%;top:calc(env(safe-area-inset-top) + 13%);font-family:"Dela Gothic One";font-size:30px;color:#ff3b5c;background:#fff;padding:4px 14px;border-radius:10px;transform:rotate(12deg);box-shadow:0 4px 0 #a01030;display:none}
+.rv-in .newb.on{display:block;animation:pop .5s 1s both cubic-bezier(.2,1.8,.4,1)}
+.tap{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 18px);font-weight:800;opacity:.7;animation:blink 1.4s infinite}
+@keyframes blink{50%{opacity:.25}}
+.sp{position:absolute;width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 10px 3px var(--rc);pointer-events:none;animation:sp 1.6s ease-out forwards}
+@keyframes sp{from{transform:translate(0,0) scale(1.4);opacity:1}to{transform:translate(var(--dx),var(--dy)) scale(0);opacity:0}}
+/* results */
+#rs{background:#061420f2;gap:14px}
+#rs h2,#dx h2{font-family:"Dela Gothic One";font-size:28px;margin:0}
+.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;width:min(100%,640px)}
+@media(max-width:520px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.grid .cx:nth-child(10){grid-column:2}}
+.cx{position:relative;height:0;padding-top:133%;perspective:600px;-webkit-perspective:600px}
+.cx .in{position:absolute;top:0;left:0;width:100%;height:100%;-webkit-transform-style:preserve-3d;transition:transform .45s;transform-style:preserve-3d}
+.cx.open .in{transform:rotateY(180deg)}
+.cx .bk,.cx .fr{position:absolute;top:0;right:0;bottom:0;left:0;border-radius:12px;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}
+.cx .bk{background:radial-gradient(circle,var(--cl) 0,var(--c) 30%,#0b1a28 80%);border:2px solid var(--c);box-shadow:0 0 16px var(--c)}
+.cx .bk::after{content:"?";font-family:"Dela Gothic One";font-size:30px;color:#fff8}
+.cx .fr{transform:rotateY(180deg);background:linear-gradient(170deg,var(--cf),#0a1724);border:2px solid var(--c);padding:4px;gap:2px}
+.cx .fr img{width:100%;height:auto;object-fit:contain}
+.cx .fr b{font-size:12px;line-height:1.15;text-align:center}
+.cx .fr em{font-style:normal;font-family:"Dela Gothic One";color:var(--c);font-size:16px}
+.cx .nw{position:absolute;top:3px;left:3px;font-size:10px;background:#ff3b5c;padding:1px 5px;border-radius:6px;font-weight:800}
+.btn{min-height:48px;padding:0 30px;border-radius:24px;background:#ffb21c;color:#3a1800;font-weight:800;font-size:17px;box-shadow:0 4px 0 #a35a06}
+/* dex */
+#dx{background:#071724f7;justify-content:flex-start;gap:10px}
+#dx .hd{width:min(100%,900px);display:flex;align-items:center;gap:12px}
+#dx .hd h2{flex:1;white-space:nowrap;font-size:21px}
+#dxc{font-size:13px;padding:0 10px}
+.bar{width:min(100%,900px);height:12px;border-radius:6px;background:#ffffff1a;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#3fa9ff,#c47bff,#ffc531)}
+.tabs{width:min(100%,900px);display:flex;gap:6px;overflow-x:auto;flex:none}
+.tabs button{flex:none;min-height:40px;padding:0 14px;border-radius:20px;background:#ffffff14;font-weight:800;font-size:14px}
+.tabs button[aria-pressed=true]{background:#fff;color:#071724}
+.dgrid{width:min(100%,900px);flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;align-content:start;padding-bottom:20px;touch-action:pan-y}
+.dc{border-radius:12px;background:#0f2638;border:2px solid #ffffff14;padding:5px;display:flex;flex-direction:column;align-items:center;gap:1px;position:relative;font-size:12px}
+.dc.got{border-color:var(--c);background:linear-gradient(170deg,var(--cg),#0b1c2a)}
+.dc img{width:100%;height:auto;min-height:40px;object-fit:contain}
+.dc .n{font-size:11px;opacity:.6}
+.dc b{font-size:12px;text-align:center;line-height:1.2;min-height:2.4em;display:flex;align-items:center}
+.dc em{position:absolute;top:4px;right:6px;font-style:normal;font-family:"Dela Gothic One";color:var(--c);font-size:13px}
+.dc .ct{font-size:11px;opacity:.7}
+#banner{position:fixed;left:50%;top:18%;transform:translateX(-50%);background:linear-gradient(160deg,#c78bff,#6a3dff);padding:14px 22px;border-radius:16px;font-family:"Dela Gothic One";font-size:22px;text-align:center;box-shadow:0 10px 30px #000a;display:none;white-space:nowrap}
+#banner.on{display:block;animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="edge"></div>
+<header id="hud">
+  <div class="logo">潮騒フィッシング</div>
+  <button class="pill" id="dexBtn" aria-label="図鑑を開く">図鑑 <b id="cnt">0</b>/100</button>
+  <button class="pill" id="snd" aria-label="音のオンオフ">音 ON</button>
+</header>
+<div id="msg"></div>
+<footer id="ctl" class="off">
+  <button id="b10" class="lock"><span>10連釣り</span><small id="b10s">図鑑30種で解放</small></button>
+  <button id="b1">釣る</button>
+</footer>
+<div id="banner"></div>
+<div id="flash"></div>
+
+<div id="rv" class="ov">
+  <div class="rays"></div>
+  <canvas id="fc"></canvas>
+  <div class="newb">NEW!</div>
+  <div class="card"><div class="stars"></div><div class="rk"></div><div class="nm"></div><div class="no"></div></div>
+  <div class="tap">タップして閉じる</div>
+</div>
+
+<div id="rs" class="ov">
+  <h2>10連釣り 結果</h2>
+  <div class="grid" id="rgrid"></div>
+  <button class="btn" id="rsOk">OK</button>
+</div>
+
+<div id="dx" class="ov">
+  <div class="hd"><h2>さかな図鑑</h2><span id="dxc" class="pill"></span><button class="pill" id="dxClose">閉じる</button></div>
+  <div class="bar"><i id="dxb"></i></div>
+  <div class="tabs" id="tabs"></div>
+  <div class="dgrid" id="dgrid"></div>
+</div>
+
+<div id="start" class="ov on">
+  <h1>潮騒<br>フィッシング</h1>
+  <p>ボタンひとつで海釣り。100種類の魚を釣って図鑑をうめよう。</p>
+  <div id="load">海を準備中… 0%</div>
+  <button id="go" style="display:none">タップしてはじめる</button>
+</div>
+
+<script src="game.js"></script>
+</body>
+</html>
