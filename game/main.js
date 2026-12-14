@@ -3,7 +3,7 @@ import { Water } from 'three/addons/objects/Water.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { FISH, RARITY, RANKS, buildFish, loadFish, rollFish, thumbURL } from './fish.js';
-import { initAudio, SFX, setSound, soundOn } from './audio.js';
+import { initAudio, SFX, setSound, soundOn, duckMusic } from './audio.js';
 
 const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -369,6 +369,7 @@ async function omen(b, r) {
   const ri = RANKS.indexOf(r), col = colOf(r), dur = 1.5 + (ri - 2) * .8;
   skyU.tint.value.copy(col).multiplyScalar(.5);
   msg(ri >= 4 ? '湖全体がざわめいている…!!' : ri >= 3 ? '水面の下で何かが光っている…!' : '何かが近づいてくる…', rc(r), true, 0);
+  duckMusic(true);
   SFX.heartbeat(dur, ri); vib([40, 300, 40, 250, 40, 200, 40]);
   edge(rc(r), true, ri >= 4);
   const y0 = yawT;
@@ -383,6 +384,7 @@ async function omen(b, r) {
   clearMsg();
 }
 function calmDown() {
+  duckMusic(false);
   const f0 = fovMul, s0 = skyTint, c0 = crystBoost;
   timeScale = 1;
   yawT = 0; pitchT = -.13;

@@ -1,4 +1,4 @@
-// WebAudio 合成による環境音（滝・風・水音・小鳥）と効果音（リール・水しぶき など）
+// WebAudio 合成によるBGM（フルートとオーケストラ）と効果音（リール・水しぶき など）
 let ctx = null, master = null, sfx = null, amb = null, noiseBuf = null, on = true;
 const T = () => ctx.currentTime;
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -28,7 +28,7 @@ export function initAudio() {
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  ambient();
+  startMusic();
 }
 export function setSound(v) {
   on = v;
@@ -36,70 +36,98 @@ export function setSound(v) {
 }
 export const soundOn = () => on;
 
-function ambient() {
-  // 遠くの滝の音（低く太いザーッ）
-  const nf = noise(), lpf = filt('lowpass', 700, .4), bpf = filt('peaking', 260, .8), gf = gain(.16, amb);
-  bpf.gain.value = 6; nf.connect(lpf).connect(bpf).connect(gf); nf.start();
-  const nf2 = noise(), hp2 = filt('bandpass', 2200, .5), gf2 = gain(.018, amb); nf2.connect(hp2).connect(gf2); nf2.start(0, 1.3);
-  const lfoF = ctx.createOscillator(), lgF = gain(.03); lfoF.frequency.value = .11; lfoF.connect(lgF).connect(gf.gain); lfoF.start();
-  // 木々をゆらす風
-  const nw = noise(), bp = filt('bandpass', 700, .6), gw = gain(.03, amb);
-  nw.connect(bp).connect(gw); nw.start();
-  const lfo = ctx.createOscillator(), lg = gain(.022); lfo.frequency.value = .07; lfo.connect(lg).connect(gw.gain); lfo.start();
-  const lfo2 = ctx.createOscillator(), lg2 = gain(300); lfo2.frequency.value = .05; lfo2.connect(lg2).connect(bp.frequency); lfo2.start();
-  // 桟橋の杭に当たる小さな水音
-  const lap = () => {
-    const t = T(), n = noise(), f = filt('bandpass', rnd(350, 900), 1.2), g = gain(0), p = mkPan();
-    p.pan.value = rnd(-.8, .8);
-    n.connect(f).connect(g).connect(p).connect(amb);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(rnd(.03, .09), t + .05); g.gain.exponentialRampToValueAtTime(.001, t + rnd(.25, .6));
-    f.frequency.setTargetAtTime(200, t, .2);
-    n.start(t, rnd(0, 2)); n.stop(t + .8);
-    if (Math.random() < .3) drop(t + rnd(.05, .3), rnd(.01, .03), p);
-    setTimeout(lap, rnd(700, 2600));
+// ---------- BGM：フルートが主旋律のゆったりしたオーケストラ（WebAudioで演奏） ----------
+let mus = null, rev = null, musDuck = null;
+const mf = m => 440 * Math.pow(2, (m - 69) / 12);
+const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const nm = s => { const m = /^([A-G])(#|b)?(\d)$/.exec(s); return 12 * (+m[3] + 1) + NOTE[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0); };
+function reverb() {
+  const len = ctx.sampleRate * 3.2, b = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
+  const cv = ctx.createConvolver(); cv.buffer = b; return cv;
+}
+function env(g, t, a, peak, hold, r) {
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + a);
+  g.gain.setValueAtTime(peak, t + Math.max(a, hold)); g.gain.linearRampToValueAtTime(0, t + Math.max(a, hold) + r);
+}
+function send(node, wet) { node.connect(mus); const w = gain(wet); node.connect(w).connect(rev); }
+// フルート：やわらかいサイン波＋息の音＋あとからかかるビブラート
+function flute(t, m, dur, v = .16) {
+  const f = mf(m), o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = gain(0), g2 = gain(.12);
+  o.frequency.value = f; o2.frequency.value = f * 2; o2.connect(g2).connect(g); o.connect(g);
+  const vib = ctx.createOscillator(), vg = gain(0); vib.frequency.value = 5.2; vib.connect(vg); vg.connect(o.frequency); vg.connect(o2.frequency);
+  vg.gain.setValueAtTime(0, t); vg.gain.linearRampToValueAtTime(f * .006, t + Math.min(.6, dur * .6));
+  env(g, t, .09, v, dur - .05, .28);
+  const n = noise(), bp = filt('bandpass', f * 1.5, 1.2), ng = gain(0); n.connect(bp).connect(ng).connect(g);
+  ng.gain.setValueAtTime(0, t); ng.gain.linearRampToValueAtTime(.25, t + .04); ng.gain.linearRampToValueAtTime(.05, t + .25);
+  send(g, .5);
+  const end = t + dur + .4;
+  o.start(t); o2.start(t); vib.start(t); n.start(t, Math.random() * 2);
+  o.stop(end); o2.stop(end); vib.stop(end); n.stop(end);
+}
+// 弦楽器のパッド
+function strings(t, ms, dur, v = .022) {
+  const lp = filt('lowpass', 1100, .5), g = gain(0); lp.connect(g); env(g, t, 1.1, v, dur - .2, 1.4); send(g, .6);
+  for (const m of ms) for (const d of [-7, 6]) {
+    const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = mf(m); o.detune.value = d; o.connect(lp); o.start(t); o.stop(t + dur + 1.6);
+  }
+}
+// ハープ：はじく音
+function harp(t, m, v = .07) {
+  const f = mf(m), o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = gain(0), lp = filt('lowpass', 2600, .3);
+  o.type = 'triangle'; o.frequency.value = f; o2.frequency.value = f * 2; const g2 = gain(.25); o2.connect(g2).connect(lp); o.connect(lp).connect(g);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .005); g.gain.exponentialRampToValueAtTime(.0005, t + 2.2);
+  send(g, .45); o.start(t); o2.start(t); o.stop(t + 2.3); o2.stop(t + 2.3);
+}
+// チェロ／コントラバス
+function cello(t, m, dur, v = .07) {
+  const o = ctx.createOscillator(), lp = filt('lowpass', 380, .7), g = gain(0); o.type = 'sawtooth'; o.frequency.value = mf(m);
+  o.connect(lp).connect(g); env(g, t, .35, v, dur - .1, .8); send(g, .35); o.start(t); o.stop(t + dur + 1);
+}
+// 鉄琴のきらめき
+function bell(t, m, v = .03) {
+  const o = ctx.createOscillator(), g = gain(0); o.frequency.value = mf(m);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .004); g.gain.exponentialRampToValueAtTime(.0003, t + 2.5);
+  o.connect(g); send(g, .7); o.start(t); o.stop(t + 2.6);
+}
+// 曲（ニ長調・4/4・66BPM・16小節でループ）
+const CH = {
+  D: [38, [62, 66, 69]], Bm: [35, [59, 62, 66]], G: [43, [59, 62, 67]], A: [45, [61, 64, 69]],
+  DF: [42, [62, 66, 69]], Em: [40, [59, 64, 67]], Fm: [42, [61, 66, 69]],
+};
+const PROG = ['D', 'Bm', 'G', 'A', 'DF', 'G', 'Em', 'A', 'G', 'A', 'Fm', 'Bm', 'G', 'A', 'D', 'D'];
+const MEL = [
+  'A5 1.5 F#5 .5 A5 1 D6 1', 'C#6 1.5 B5 .5 A5 2', 'B5 1 G5 1 A5 1 B5 1', 'A5 3 - 1',
+  'F#5 1.5 G5 .5 A5 1 F#5 1', 'G5 1.5 A5 .5 B5 1 D6 1', 'E6 1.5 D6 .5 B5 1 G5 1', 'A5 4',
+  'B5 1.5 C#6 .5 D6 1 B5 1', 'C#6 1.5 D6 .5 E6 2', 'F#6 1.5 E6 .5 C#6 1 A5 1', 'D6 1.5 C#6 .5 B5 2',
+  'B5 1 D6 1 G6 1 F#6 .5 E6 .5', 'E6 2 A5 1 C#6 1', 'D6 3 A5 1', 'D6 4',
+].map(b => { const p = b.split(' '), out = []; for (let i = 0; i < p.length; i += 2) out.push([p[i], +p[i + 1]]); return out; });
+const BEAT = 60 / 66;
+function playBar(t, i, loop) {
+  const [bass, pad] = CH[PROG[i]], bar = BEAT * 4;
+  strings(t, pad, bar);
+  cello(t, bass, BEAT * 2); cello(t + BEAT * 2, bass + (i % 2 ? 7 : 12), BEAT * 2, .05);
+  const arp = [pad[0] - 12, pad[1] - 12, pad[2] - 12, pad[0], pad[1], pad[2], pad[1], pad[2] - 12];
+  arp.forEach((m, k) => harp(t + k * BEAT / 2, m, k === 0 ? .08 : .055));
+  // 2周目の前半はフルートを休ませ、弦とハープだけの間奏にする
+  const rest = loop % 2 === 1 && i < 8;
+  if (!rest) {
+    let b = 0;
+    for (const [n, d] of MEL[i]) { if (n !== '-') flute(t + b * BEAT, nm(n), d * BEAT * .96, loop % 2 ? .14 : .16); b += d; }
+  } else if (i % 2 === 0) bell(t + BEAT * 3, pad[2] + 12);
+  if (i === 15) { bell(t + BEAT * 2, 86); bell(t + BEAT * 2.5, 90); bell(t + BEAT * 3, 93); }
+}
+function startMusic() {
+  rev = reverb(); musDuck = gain(1, amb); mus = gain(.55, musDuck); const rg = gain(.55, musDuck); rev.connect(rg);
+  let next = T() + .3, bar = 0, loop = 0;
+  const tick = () => {
+    while (next < T() + 1.5) { playBar(next, bar, loop); next += BEAT * 4; if (++bar === 16) { bar = 0; loop++; } }
   };
-  setTimeout(lap, 800);
-  // ときどき小鳥の鳴き声
-  const bird = () => {
-    const k = Math.random();
-    if (k < .3) uguisu(); else if (k < .75) chirp(); else if (k < .9) cuckoo(); else trill();
-    setTimeout(bird, rnd(4500, 13000));
-  };
-  setTimeout(bird, 1800);
+  tick(); setInterval(tick, 400);
 }
-function voice(pan, vol) { const g = gain(0), p = mkPan(); p.pan.value = pan; const f = filt('highpass', 500, .7); g.connect(f).connect(p).connect(amb); return g; }
-function note(out, t, f0, f1, d, vol, vib = 0) {
-  const o = ctx.createOscillator(), g = gain(0, out);
-  o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d);
-  if (vib) { const v = ctx.createOscillator(), vg = gain(vib); v.frequency.value = rnd(28, 40); v.connect(vg).connect(o.frequency); v.start(t); v.stop(t + d + .05); }
-  o.connect(g);
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(.02, d * .3)); g.gain.setValueAtTime(vol, t + d * .7); g.gain.linearRampToValueAtTime(0, t + d);
-  o.start(t); o.stop(t + d + .05);
-}
-// ウグイス「ホーー ホケキョ」
-function uguisu() {
-  const out = voice(rnd(-.8, .8)), v = rnd(.025, .05), t = T() + .05;
-  note(out, t, 880, 960, 1.1, v * .8);
-  note(out, t + 1.25, 1500, 1350, .12, v);
-  note(out, t + 1.42, 2450, 2150, .16, v);
-  note(out, t + 1.62, 2900, 2500, .38, v, 60);
-}
-// チュンチュン・ピピッ
-function chirp() {
-  const out = voice(rnd(-.9, .9)), v = rnd(.015, .035); let t = T() + .05;
-  const n = Math.floor(rnd(3, 8)), base = rnd(3200, 4600);
-  for (let i = 0; i < n; i++) { const d = rnd(.04, .09); note(out, t, base * rnd(.95, 1.15), base * rnd(.7, .85), d, v); t += d + rnd(.04, .14); }
-}
-// カッコウ（遠く）
-function cuckoo() {
-  const out = voice(rnd(-.9, .9)), v = rnd(.012, .022), t = T() + .05;
-  for (let r = 0; r < 2; r++) { note(out, t + r * 1.1, 700, 690, .28, v); note(out, t + r * 1.1 + .36, 560, 545, .4, v); }
-}
-// ヒバリのようなさえずり
-function trill() {
-  const out = voice(rnd(-.9, .9)), v = rnd(.012, .025); let t = T() + .05;
-  for (let i = 0; i < 18; i++) { const f = rnd(2800, 5200); note(out, t, f, f * rnd(.8, 1.2), .05, v); t += .055; }
-}
+// 大物の演出中はBGMを小さくする
+export function duckMusic(on) { if (musDuck) musDuck.gain.setTargetAtTime(on ? .2 : 1, T(), on ? .3 : 1.2); }
+
 // 水滴の「ポチャ」
 function drop(t, vol, to) {
   const o = ctx.createOscillator(), g = gain(0);

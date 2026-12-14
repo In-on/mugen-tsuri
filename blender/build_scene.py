@@ -319,47 +319,48 @@ for k, (x, y, z, r) in enumerate([(70, 210, 95, 12), (-110, 260, 120, 16), (25, 
     o = fv.done(); o.location = (x, y, z)
 
 # ---------------- 桟橋 (blender: +Y = 湖の奥, Z 上) ----------------
+# 立っている場所（y≈0）が桟橋の先端。板は後ろの岸へ向かってのびる
 pier = link(bpy.data.objects.new("Pier", None))
 deckZ = 1.4
-for i in range(44):
-    y = -17 + i * 0.5
+END = 2.4
+for i in range(40):
+    y = END - 0.23 - i * 0.5
     w = 0.46 + random.uniform(-0.02, 0.02)
     box(f"Plank{i}", (1.75, w / 2, 0.07), (random.uniform(-0.03, 0.03), y, deckZ + random.uniform(-0.015, 0.015)), wood,
         rot=(random.uniform(-0.01, 0.01), random.uniform(-0.015, 0.015), random.uniform(-0.01, 0.01)), parent=pier)
-for j, y in enumerate([-14, -9, -4, 1, 4.6]):
+# 先端の太い杭（角）と、後ろへ続く杭
+for j, y in enumerate([END - 0.1, -2.6, -7.6, -12.6, -17.4]):
     for x in (-1.65, 1.65):
-        top = deckZ + (0.55 if y > 4 else 0.25)
-        cyl(f"Post{j}_{x}", 0.22, 0.24, top + 3, (x, y, top - (top + 3) / 2), woodDark, seg=10, parent=pier)
-        cyl(f"PostTop{j}_{x}", 0.23, 0.23, 0.05, (x, y, top), wood, seg=10, parent=pier)
+        top = deckZ + (0.6 if j == 0 else 0.25)
+        r = 0.27 if j == 0 else 0.22
+        cyl(f"Post{j}_{x}", r, r + 0.02, top + 3, (x, y, top - (top + 3) / 2), woodDark, seg=12, parent=pier)
+        cyl(f"PostTop{j}_{x}", r + 0.01, r + 0.01, 0.05, (x, y, top), wood, seg=12, parent=pier)
     box(f"Beam{j}", (1.8, 0.12, 0.14), (0, y, deckZ - 0.2), woodDark, parent=pier)
+box("EndBoard", (1.9, 0.06, 0.16), (0, END + 0.02, deckZ - 0.05), woodDark, parent=pier)
 for x in (-1.65, 1.65):
-    box(f"Stringer{x}", (0.1, 11, 0.14), (x, -6, deckZ - 0.12), woodDark, parent=pier)
-# ロープの手すり
-for x in (-1.65, 1.65):
-    for y0, y1 in [(-14, -9), (-9, -4), (-4, 1), (1, 4.6)]:
-        L_ = y1 - y0
-        cyl(f"Rope{x}_{y0}", 0.025, 0.025, L_, (x, (y0 + y1) / 2, deckZ + 0.2), rope, seg=6, rot=(math.pi / 2, 0, 0), parent=pier)
-# ランタンの柱
-lx, ly = -2.15, 2.4
-box("LampPost", (0.13, 0.13, 2.1), (lx, ly, deckZ + 1.6), woodDark, parent=pier)
-box("LampArm", (0.6, 0.08, 0.08), (lx + 0.55, ly, deckZ + 3.45), woodDark, parent=pier)
-box("LampBrace", (0.4, 0.06, 0.06), (lx + 0.3, ly, deckZ + 3.15), woodDark, rot=(0, -0.75, 0), parent=pier)
-box("LampTop", (0.18, 0.18, 0.05), (lx + 1.0, ly, deckZ + 3.05), iron, parent=pier)
-box("LampGlassBox", (0.14, 0.14, 0.2), (lx + 1.0, ly, deckZ + 2.8), glass, parent=pier)
-box("LampBottom", (0.17, 0.17, 0.04), (lx + 1.0, ly, deckZ + 2.56), iron, parent=pier)
-cyl("LampHook", 0.01, 0.01, 0.3, (lx + 1.0, ly, deckZ + 3.25), iron, seg=6, parent=pier)
-e = link(bpy.data.objects.new("LampPos", None), pier); e.location = (lx + 1.0, ly, deckZ + 2.8)
-# 樽と木箱
-cyl("Barrel", 0.34, 0.34, 0.9, (-1.05, 1.0, deckZ + 0.5), wood, seg=14, parent=pier)
-for zz in (0.15, 0.5, 0.85):
-    torus(f"Hoop{zz}", 0.355, 0.02, (-1.05, 1.0, deckZ + 0.07 + zz), iron, parent=pier)
-box("Crate", (0.35, 0.35, 0.35), (-0.55, 2.0, deckZ + 0.42), wood, rot=(0, 0, 0.3), parent=pier)
-box("Crate2", (0.25, 0.25, 0.25), (-0.95, 2.1, deckZ + 0.32), woodDark, rot=(0, 0, -0.2), parent=pier)
-cyl("Stump", 0.3, 0.32, 0.5, (1.1, 3.4, deckZ + 0.3), woodDark, seg=10, parent=pier)
+    box(f"Stringer{x}", (0.1, 10.5, 0.14), (x, END - 10.5, deckZ - 0.12), woodDark, parent=pier)
+    for y0, y1 in [(-17.4, -12.6), (-12.6, -7.6), (-7.6, -2.6), (-2.6, END - 0.1)]:
+        cyl(f"Rope{x}_{y0}", 0.025, 0.025, y1 - y0, (x, (y0 + y1) / 2, deckZ + 0.22), rope, seg=6, rot=(math.pi / 2, 0, 0), parent=pier)
+# ランタンの柱（先端の左の角に立てる）
+lx, ly = -1.65, END - 0.1
+box("LampPost", (0.14, 0.14, 1.6), (lx, ly, deckZ + 1.9), woodDark, parent=pier)
+box("LampArm", (0.55, 0.08, 0.08), (lx - 0.5, ly, deckZ + 3.45), woodDark, parent=pier)
+box("LampBrace", (0.4, 0.06, 0.06), (lx - 0.28, ly, deckZ + 3.15), woodDark, rot=(0, 0.75, 0), parent=pier)
+box("LampTop", (0.18, 0.18, 0.05), (lx - 0.9, ly, deckZ + 3.05), iron, parent=pier)
+box("LampGlassBox", (0.14, 0.14, 0.2), (lx - 0.9, ly, deckZ + 2.8), glass, parent=pier)
+box("LampBottom", (0.17, 0.17, 0.04), (lx - 0.9, ly, deckZ + 2.56), iron, parent=pier)
+cyl("LampHook", 0.01, 0.01, 0.3, (lx - 0.9, ly, deckZ + 3.25), iron, seg=6, parent=pier)
+e = link(bpy.data.objects.new("LampPos", None), pier); e.location = (lx - 0.9, ly, deckZ + 2.8)
+# 樽と木箱（先端の左側）
+cyl("Barrel", 0.3, 0.3, 0.8, (-1.15, 1.55, deckZ + 0.45), wood, seg=14, parent=pier)
+for zz in (0.12, 0.45, 0.75):
+    torus(f"Hoop{zz}", 0.315, 0.02, (-1.15, 1.55, deckZ + 0.07 + zz), iron, parent=pier)
+box("Crate", (0.26, 0.26, 0.26), (-0.75, 1.95, deckZ + 0.33), wood, rot=(0, 0, 0.3), parent=pier)
+box("Crate2", (0.2, 0.2, 0.2), (-1.2, 0.8, deckZ + 0.27), woodDark, rot=(0, 0, -0.2), parent=pier)
 
 # 小舟（右側に係留）
 boat = link(bpy.data.objects.new("Boat", None))
-boat.location = (3.6, 1.5, 0.05); boat.rotation_euler = (0, 0, 0.12)
+boat.location = (3.4, -0.5, 0.05); boat.rotation_euler = (0, 0, 0.1)
 me = bpy.data.meshes.new("Hull"); hb = bmesh.new()
 secs = []
 for i in range(9):
