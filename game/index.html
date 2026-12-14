@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>潮騒フィッシング</title>
+<title>無限釣り</title>
 <meta name="claude:search" content="一人称視点の3D海釣りゲーム。ボタンを押すだけで魚が釣れ、ガチャのようなレアリティ演出（N・R・SR・UR・LR）で100種類の魚を集めて図鑑を埋める。夕方の海、桟橋、島、灯台、波音やカモメの環境音つき。図鑑が30種に達すると10連釣りが解放される。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
@@ -41,7 +41,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .ov{position:fixed;top:0;right:0;bottom:0;left:0;display:none;flex-direction:column;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 14px)}
 .ov.on{display:flex}
 #start{background:radial-gradient(ellipse at 50% 30%,#1d5a7acc,#061722f2);text-align:center;gap:18px}
-#start h1{font-family:"Dela Gothic One";font-size:46px;line-height:1.05;margin:0;text-shadow:0 4px 20px #000}
+#start h1{font-family:"Dela Gothic One";font-size:56px;line-height:1.05;margin:0;text-shadow:0 4px 20px #000}
 #start p{margin:0;font-size:16px;opacity:.85;max-width:32ch}
 #go{padding:16px 34px;border-radius:30px;background:#ffb21c;color:#3a1800;font-weight:800;font-size:19px;box-shadow:0 5px 0 #a35a06}
 #load{font-weight:800;opacity:.8}
@@ -112,7 +112,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 <canvas id="c"></canvas>
 <div id="edge"></div>
 <header id="hud">
-  <div class="logo">潮騒フィッシング</div>
+  <div class="logo">無限釣り</div>
   <button class="pill" id="dexBtn" aria-label="図鑑を開く">図鑑 <b id="cnt">0</b>/100</button>
   <button class="pill" id="snd" aria-label="音のオンオフ">音 ON</button>
 </header>
@@ -146,7 +146,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 </div>
 
 <div id="start" class="ov on">
-  <h1>潮騒<br>フィッシング</h1>
+  <h1>無限釣り</h1>
   <p>ボタンひとつで海釣り。100種類の魚を釣って図鑑をうめよう。</p>
   <div id="load">海を準備中… 0%</div>
   <button id="go" style="display:none">タップしてはじめる</button>
