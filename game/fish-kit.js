@@ -517,7 +517,7 @@ var FILES = {
 	madara: "madara",
 	asianarowana: "asianarowana",
 	guppy: "guppy",
-	cosmoguppy: "cosmoguppy", // 無限釣り用：グッピーを土台にした宇宙柄の魚
+	cosmoguppy: "cosmoguppy", // 無限釣り用：見本の絵から作った手作りの魚（build/make_cosmo.py）
 	neonrainbow: "neonrainbow",
 	managatsuo: "managatsuo",
 	budai: "budai",
@@ -1525,7 +1525,7 @@ function swimMaterial(a, instanced = false) {
 		uBend2: { value: new THREE.Vector2(0, .55) },
 		uBend3: { value: new THREE.Vector4(0, 0, 0, 0) },
 		uLeg: { value: new THREE.Vector4(0, 0, hasLegPart(a.hi) ? 1 : 0, 0) },
-		uGaming: { value: new THREE.Vector4(swim.gaming ? 1 : 0, 0, swim.length, 0) },
+		uGaming: { value: new THREE.Vector4(swim.cosmic ? 2 : swim.gaming ? 1 : 0, 0, swim.length, 0) },
 		uRodS: { value: new THREE.Vector4(0, 0, 0, 0) },
 		uRodK: { value: [
 			new THREE.Vector3(),
@@ -1773,7 +1773,34 @@ if (vPart > 5.5 && vPart < 6.5) totalEmissiveRadiance += uEyeGlow * (0.35 + 0.9 
 `;
 var GAMING_FRAG = `
 vec3 gameGlow = vec3(0.0);
-if (uGaming.x > 0.5 && (vPart < 5.5 || vPart > 6.5)) {
+// 無限釣り: コスモグッピー（uGaming.x = 2）は、宇宙の模様が尾の方へ流れ、星がまたたく
+if (uGaming.x > 1.5) {
+  float cT = uGaming.y;
+  vec2 cp = vModel.xy / max(uGaming.z, 1e-4);
+  vec3 cc = diffuseColor.rgb;
+  float cl = dot(cc, vec3(0.2126, 0.7152, 0.0722));
+  cc = pow(max(mix(vec3(cl), cc, 1.3), 0.0), vec3(1.25)); // 水中の光で白っぽくなる分、見本の絵の色の濃さに戻す
+  cl = dot(cc, vec3(0.2126, 0.7152, 0.0722));
+  float ck = smoothstep(0.08, 0.3, cl);
+  vec2 cq = cp * 7.0 + vec2(cT * 0.35, cT * 0.07);
+  vec2 ci = floor(cq), cf = fract(cq); cf = cf * cf * (3.0 - 2.0 * cf);
+  float ch00 = fract(sin(dot(ci, vec2(127.1, 311.7))) * 43758.5453), ch10 = fract(sin(dot(ci + vec2(1.0, 0.0), vec2(127.1, 311.7))) * 43758.5453);
+  float ch01 = fract(sin(dot(ci + vec2(0.0, 1.0), vec2(127.1, 311.7))) * 43758.5453), ch11 = fract(sin(dot(ci + vec2(1.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);
+  float cn = mix(mix(ch00, ch10, cf.x), mix(ch01, ch11, cf.x), cf.y);
+  vec2 cq2 = cp * 13.0 + vec2(cT * 0.6, -cT * 0.1);
+  float cn2 = 0.5 + 0.5 * sin(cq2.x * 1.7 + sin(cq2.y * 1.3 + cT * 0.4) * 2.0) * sin(cq2.y * 1.1 - cT * 0.3);
+  float cneb = smoothstep(0.35, 0.95, cn * 0.65 + cn2 * 0.45);
+  vec3 ctint = mix(vec3(1.0, 0.55, 0.95), vec3(0.45, 0.8, 1.25), 0.5 + 0.5 * sin(cT * 0.5 + cp.x * 6.0 + cn * 3.0));
+  diffuseColor.rgb = mix(cc, cc * ctint * 1.15, cneb * 0.45 * ck);
+  vec2 cs = cp * 55.0 + vec2(cT * 1.4, 0.0);
+  vec2 csi = floor(cs);
+  float cr = fract(sin(dot(csi, vec2(269.5, 183.3))) * 43758.5453);
+  vec2 cso = vec2(fract(cr * 13.7), fract(cr * 71.3)) * 0.6 + 0.2;
+  float cd = length(fract(cs) - cso);
+  float ctw = 0.5 + 0.5 * sin(cT * (2.0 + cr * 4.0) + cr * 40.0);
+  float cstar = step(0.72, cr) * smoothstep(0.16, 0.0, cd) * ctw * ctw;
+  gameGlow = ck * (vec3(1.0, 0.95, 1.0) * cstar * 1.3 + cc * ctint * cneb * 0.18);
+} else if (uGaming.x > 0.5 && (vPart < 5.5 || vPart > 6.5)) {
   float gT = uGaming.y;
   float gs = vModel.x / max(uGaming.z, 1e-4);
   vec3 gc = diffuseColor.rgb;
@@ -11980,93 +12007,6 @@ var GILLS = {
 		bottom: -.003,
 		pivotMax: .0205
 	},
-	"cosmoguppy": {
-		edge: cmY([
-			[1.82, -.28],
-			[1.8, -.27],
-			[1.78, -.25],
-			[1.77, -.24],
-			[1.77, -.23],
-			[1.76, -.21],
-			[1.75, -.2],
-			[1.75, -.19],
-			[1.74, -.17],
-			[1.73, -.16],
-			[1.73, -.15],
-			[1.73, -.14],
-			[1.72, -.12],
-			[1.72, -.11],
-			[1.71, -.1],
-			[1.71, -.08],
-			[1.7, -.07],
-			[1.7, -.06],
-			[1.69, -.04],
-			[1.68, -.03],
-			[1.68, -.02],
-			[1.67, -0],
-			[1.67, .01],
-			[1.68, .02],
-			[1.68, .04],
-			[1.69, .05],
-			[1.7, .06],
-			[1.7, .08],
-			[1.71, .09],
-			[1.72, .1],
-			[1.73, .11],
-			[1.74, .13],
-			[1.75, .14],
-			[1.77, .15],
-			[1.78, .17],
-			[1.8, .18],
-			[1.82, .19],
-			[1.84, .21],
-			[1.89, .22]
-		]),
-		hinge: cmY([
-			[1.99, -.28],
-			[2.03, -.27],
-			[2.07, -.25],
-			[2.11, -.24],
-			[2.14, -.23],
-			[2.17, -.21],
-			[2.17, -.2],
-			[2.17, -.19],
-			[2.17, -.17],
-			[2.07, -.16],
-			[2.05, -.15],
-			[2.04, -.14],
-			[2.03, -.12],
-			[2.02, -.11],
-			[2.02, -.1],
-			[2.01, -.08],
-			[2.01, -.07],
-			[2, -.06],
-			[2, -.04],
-			[1.99, -.03],
-			[1.99, -.02],
-			[1.99, -0],
-			[1.98, .01],
-			[1.98, .02],
-			[1.98, .04],
-			[1.98, .05],
-			[1.98, .06],
-			[1.98, .08],
-			[1.98, .09],
-			[1.98, .1],
-			[1.98, .11],
-			[1.99, .13],
-			[1.99, .14],
-			[2, .15],
-			[2, .17],
-			[2.01, .18],
-			[2.01, .19],
-			[2.01, .21],
-			[2.02, .22]
-		]),
-		top: .0024,
-		bottom: -.003,
-		pivotMax: .0205
-	},
 	"neonrainbow": {
 		edge: cmY([
 			[1.95, -.45],
@@ -17767,15 +17707,6 @@ var HEAD_FILES = {
 	},
 	"guppy": {
 		file: "guppy",
-		box: [
-			0,
-			325,
-			368,
-			291
-		]
-	},
-	"cosmoguppy": {
-		file: "cosmoguppy",
 		box: [
 			0,
 			325,
@@ -24913,61 +24844,6 @@ var MOUTHS = {
 		upperOpen: .262,
 		photoClose: 0
 	},
-	"cosmoguppy": {
-		joint: [.0232, -6e-4],
-		close: 0,
-		lowerLip: cm([
-			[2.36, -.03],
-			[2.38, .01],
-			[2.41, .05],
-			[2.43, .09],
-			[2.46, .11],
-			[2.5, .09]
-		]),
-		under: cm([
-			[2.26, -.15],
-			[2.31, -.11],
-			[2.35, -.08],
-			[2.4, -.04],
-			[2.44, -.01],
-			[2.48, .04],
-			[2.5, .09]
-		]),
-		jawEdge: cm([
-			[2.36, -.02],
-			[2.38, .02],
-			[2.41, .06],
-			[2.43, .1],
-			[2.46, .13],
-			[2.5, .1]
-		]),
-		upper: cm([
-			[2.45, .13],
-			[2.45, .15],
-			[2.43, .18],
-			[2.41, .18],
-			[2.38, .18],
-			[2.38, .16],
-			[2.39, .13],
-			[2.39, .11],
-			[2.39, .08],
-			[2.38, .06],
-			[2.37, .04],
-			[2.36, .01],
-			[2.36, -.01],
-			[2.36, -.02],
-			[2.38, -0],
-			[2.39, .02],
-			[2.4, .04],
-			[2.42, .06],
-			[2.43, .08],
-			[2.44, .11]
-		]),
-		upperPivot: [.0242, .0017],
-		upperClose: 0,
-		upperOpen: .262,
-		photoClose: 0
-	},
 	"neonrainbow": {
 		joint: [.0255, -.001],
 		close: 0,
@@ -28921,6 +28797,7 @@ function markFrontHorn(geo) {
 }
 var GAMING = new Set(["gamingchinanago"]);
 var NO_MOUTH = new Set([
+	"cosmoguppy",
 	"jinmengyo",
 	"tatsunootoshigo",
 	"hakofugu",
@@ -29549,6 +29426,7 @@ async function loadOne(loader, base, id, file, loSuffix = "_lo", key = id, needL
 		};
 		const swim = hi.userData.swim;
 		if (GAMING.has(id)) swim.gaming = true;
+		if (id === "cosmoguppy") swim.cosmic = true; // 無限釣り: 宇宙の模様を流す
 		const tk = FISH_V2_REBUILT.has(file) && urlOf(base, `${file}.glb`).includes("/v2/") ? id + "@v2" : id;
 		const shared = fixed && !OWN_FIXED_TEXTURE.has(tk) ? assets.get(id)?.map ?? null : null;
 		const photo = shared ?? hi.material.map;
@@ -30139,7 +30017,7 @@ function buildPhotoFish(id, length, batches, asset) {
 			material.map = b.map;
 			uniforms.uHeadTex.value = b.photos?.head ?? blankTexture();
 			uniforms.uCoverTex.value = b.photos?.cover ?? blankTexture();
-			uniforms.uGaming.value.x = b.swim.gaming ? 1 : 0;
+			uniforms.uGaming.value.x = b.swim.cosmic ? 2 : b.swim.gaming ? 1 : 0;
 			return true;
 		},
 		shade(opacity) {

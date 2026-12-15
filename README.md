@@ -6,7 +6,7 @@
 https://in-on.github.io/mugen-tsuri/ をスマホのブラウザで開くと遊べます（iOS 14 以降）。
 
 ## 魚のモデル
-魚の3Dモデルとテクスチャは [なちゃっと水族館](https://cda-social.github.io/aquarium/models-gallery.html) の素材（CC0 1.0）を使っています。伝説レアの「コスモグッピー」は、同じ素材のグッピーを土台にヒレを大きくし、宇宙柄に塗り直したものです（`build/cosmo_paint.py` → `build/make-cosmo.mjs`）。
+魚の3Dモデルとテクスチャは [なちゃっと水族館](https://cda-social.github.io/aquarium/models-gallery.html) の素材（CC0 1.0）を使っています。伝説レアの「コスモグッピー」は、オリジナルの見本の絵から切り抜いた形と絵で作った手作りの魚です（`build/make_cosmo.py`）。泳ぐ動きと、宇宙の模様が流れる表示は Fish Kit で付けています。
 
 ## 構成
 - `docs/` … 公開用（index.html / game.js / assets/scene.glb / fish / thumbs）
