@@ -22,14 +22,33 @@ export const thumbURL = f => `thumbs/${f.key}.webp`;
 // 魚の表示は Fish Kit（なちゃっと水族館, CC0）でする。
 // 読み込み後にヒレのふち・口先・尾の付け根を整え、半透明のヒレを重ね、体とヒレを波のように動かす。
 const cache = new Map();
+const KEEP = 24; // 覚えておく魚の種類（多すぎると iPhone でメモリが足りなくなる）
+async function loadOnce(f) {
+  for (let i = 0; i < 3; i++) {
+    await KIT.loadFish('fish/v2/', [f.key]);
+    if (KIT.fishStats(f.key)) return;
+    await new Promise(r => setTimeout(r, 300 + i * 700)); // 失敗したら少し待って読み直す
+  }
+  throw new Error('fish load failed: ' + f.key);
+}
 export function loadFish(f) {
-  if (cache.has(f.key)) return cache.get(f.key);
-  const p = KIT.loadFish('fish/v2/', [f.key]).then(() => {
-    if (!KIT.FISH.some(x => x.id === f.key)) throw new Error('no fish ' + f.key);
-  });
+  if (cache.has(f.key)) { const p = cache.get(f.key); cache.delete(f.key); cache.set(f.key, p); return p; }
+  const p = loadOnce(f);
   p.catch(() => cache.delete(f.key));
   cache.set(f.key, p);
+  trim();
   return p;
+}
+// 古い魚から捨てる（いま画面に出ている魚は残す）
+function trim() {
+  if (cache.size <= KEEP) return;
+  const used = new Set([...live].map(a => a.info.id));
+  for (const k of cache.keys()) {
+    if (cache.size <= KEEP) break;
+    if (used.has(k)) continue;
+    cache.get(k).then(() => KIT.unloadFish(k), () => { });
+    cache.delete(k);
+  }
 }
 // 動いている魚（シーンに入っている間だけ毎フレーム動かす）
 const live = new Set();
@@ -43,6 +62,7 @@ export function updateFish(dt) {
 // 長さ1・中心原点・頭が+X の魚を返す。fish.userData.actor.setMotion('air') などで動きを変えられる
 export async function buildFish(f, motion = 'swim') {
   await loadFish(f);
+  if (!KIT.fishStats(f.key)) { cache.delete(f.key); await loadFish(f); }
   const a = KIT.createFish(f.key, 100);
   a.setMotion(motion);
   a.object.rotation.y = Math.PI / 2;

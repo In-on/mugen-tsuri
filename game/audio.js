@@ -1,5 +1,6 @@
 // WebAudio 合成によるBGM（フルートとオーケストラ）と効果音（リール・水しぶき など）
 let ctx = null, master = null, sfx = null, amb = null, noiseBuf = null, on = true;
+import { waterSound } from './water.js';
 const T = () => ctx.currentTime;
 const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -34,6 +35,7 @@ export function initAudio() {
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   startMusic();
+  makeWater();
 }
 export function setSound(v) {
   on = v;
@@ -133,16 +135,6 @@ function startMusic() {
 // 大物の演出中はBGMを小さくする
 export function duckMusic(on) { if (musDuck) musDuck.gain.setTargetAtTime(on ? .2 : 1, T(), on ? .3 : 1.2); }
 
-// 水滴の「ポチャ」
-function drop(t, vol, to) {
-  const o = ctx.createOscillator(), g = gain(0);
-  g.connect(to || sfx);
-  const f0 = rnd(900, 2600);
-  o.frequency.setValueAtTime(f0 * .6, t); o.frequency.exponentialRampToValueAtTime(f0, t + .03); o.frequency.exponentialRampToValueAtTime(f0 * .5, t + .07);
-  o.connect(g); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .005); g.gain.exponentialRampToValueAtTime(.0005, t + .08);
-  o.start(t); o.stop(t + .1);
-}
-
 // ---------- SFX ----------
 function tone(freq, t, dur, type = 'sine', vol = .2, to = sfx, glide) {
   const o = ctx.createOscillator(), g = gain(0, to);
@@ -158,6 +150,28 @@ function burst(t, dur, f0, f1, vol = .3, type = 'lowpass', q = .8) {
   f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + dur);
   n.start(t, rnd(0, 2)); n.stop(t + dur + .05);
+}
+// 水の音：起動時に少しずつ作っておき、鳴らすたびに別の波形と少し違う高さを選ぶ
+const WATER = { pull: [.2, []], land: [.35, []], splash: [1, []], big: [1.8, []] };
+function makeWater() {
+  const jobs = [];
+  for (let seed = 1; seed <= 3; seed++) for (const k in WATER) jobs.push([k, seed]);
+  const next = () => {
+    const j = jobs.shift(); if (!j) return;
+    const [k, seed] = j, x = waterSound(ctx.sampleRate, WATER[k][0], seed + k.length * 31);
+    const b = ctx.createBuffer(1, x.length, ctx.sampleRate); b.getChannelData(0).set(x);
+    WATER[k][1].push(b); setTimeout(next, 30);
+  };
+  setTimeout(next, 200);
+}
+function playWater(k, vol, rate) {
+  const list = WATER[k][1]; if (!list.length) return;
+  const t = T(), src = ctx.createBufferSource(), g = gain(vol * .9), p = mkPan();
+  src.buffer = list[Math.floor(Math.random() * list.length)];
+  src.playbackRate.value = rate * rnd(.9, 1.1); p.pan.value = rnd(-.25, .25);
+  src.connect(g).connect(p).connect(sfx);
+  const w = gain(.12); g.connect(w).connect(sfxRev());
+  src.start(t);
 }
 const ok = () => ctx && on;
 // やわらかい音色：サイン波＋少しの三角波を高音カットして、ゆるく立ち上げる（金属っぽさを出さない）
@@ -217,27 +231,15 @@ export const SFX = {
     const n = noise(), f = filt('highpass', 5000, .7), g = gain(0, sfx); n.connect(f).connect(g);
     g.gain.setValueAtTime(.05, t0); g.gain.exponentialRampToValueAtTime(.001, t0 + dur); n.start(t0, rnd(0, 2)); n.stop(t0 + dur);
   },
-  // 本格的な水しぶき：着水の「ドプッ」＋泡のザーッ＋飛び散る水滴
+  // 水しぶき（water.js で作った本物に近い水の音）：v が小さいと浮の「チャプッ」、大きいと魚の「バシャッ」「ザバァッ」
   splash(v = 1) {
-    if (!ok()) return; const t = T();
-    const th = ctx.createOscillator(), tg = gain(0, sfx);
-    th.frequency.setValueAtTime(180, t); th.frequency.exponentialRampToValueAtTime(48, t + .18); th.connect(tg);
-    tg.gain.setValueAtTime(0, t); tg.gain.linearRampToValueAtTime(.35 * Math.min(v, 1.4), t + .01); tg.gain.exponentialRampToValueAtTime(.001, t + .25);
-    th.start(t); th.stop(t + .3);
-    burst(t, .12 + .1 * v, 5000, 1500, .35 * v, 'highpass', .6);
-    burst(t + .02, .45 + .45 * v, 2200, 380, .3 * v, 'bandpass', .9);
-    burst(t + .05, .8 + .6 * v, 900, 200, .12 * v, 'lowpass', .5);
-    const nd = Math.floor(8 + 26 * v);
-    for (let i = 0; i < nd; i++) drop(t + .05 + Math.pow(Math.random(), 1.6) * (.5 + .5 * v), rnd(.02, .07) * Math.min(v, 1.5));
+    if (!ok()) return;
+    if (v < .7) playWater('land', 1.1 * v + .25, 1);
+    else if (v < 1.4) playWater('splash', .75 + .25 * v, 1);
+    else playWater('big', .7 + .2 * v, .95);
   },
-  plop() {
-    if (!ok()) return; const t = T();
-    const o = ctx.createOscillator(), g = gain(0, sfx);
-    o.frequency.setValueAtTime(260, t); o.frequency.exponentialRampToValueAtTime(900, t + .05); o.frequency.exponentialRampToValueAtTime(320, t + .14);
-    o.connect(g); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.3, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + .2); o.start(t); o.stop(t + .25);
-    burst(t, .25, 1800, 300, .15, 'bandpass', 1);
-    for (let i = 0; i < 6; i++) drop(t + rnd(.03, .3), rnd(.02, .05));
-  },
+  // 浮が引き込まれる「ポコッ」
+  plop() { if (ok()) playWater('pull', .7, 1); },
   hit() {
     if (!ok()) return; const t = T();
     [392, 523, 659, 784].forEach(f => soft(f, t, .7, .07, { attack: .015, cut: 1600 }));

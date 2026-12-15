@@ -29526,6 +29526,9 @@ async function loadOne(loader, base, id, file, loSuffix = "_lo", key = id, needL
 		const foldMax = FOLD_MAX[tk] ?? 1.1;
 		const glbUrl = urlOf(base, `${file}.glb`);
 		const bite = swim.rigid && !fixed ? await loadBiteFill(id, hi.geometry, (f) => glbUrl.slice(0, glbUrl.lastIndexOf("/") + 1) + f) : null;
+		// 無限釣り: iPhone の Safari は canvas のメモリに上限があるので、作り直した画像は ImageBitmap に移して canvas を空にする
+		for (const t of [map, headMap]) await releaseCanvas(t);
+		if (photos) for (const t of Object.values(photos)) await releaseCanvas(t);
 		assets.set(key, {
 			hi: hi.geometry,
 			lo: lo?.geometry ?? null,
@@ -29542,7 +29545,34 @@ async function loadOne(loader, base, id, file, loSuffix = "_lo", key = id, needL
 			tailFlutter: fixed,
 			bite
 		});
+	} catch (e) {
+		console.warn("fish load failed", id, e);
+	}
+}
+async function releaseCanvas(t) {
+	const c = t?.image;
+	if (!c || typeof HTMLCanvasElement === "undefined" || !(c instanceof HTMLCanvasElement) || typeof createImageBitmap === "undefined") return;
+	try {
+		t.image = await createImageBitmap(c, { imageOrientation: "none", premultiplyAlpha: "none" });
+		t.flipY = false;
+		t.needsUpdate = true;
+		c.width = c.height = 0;
 	} catch {}
+}
+// 無限釣り: 読み込んだ魚を捨ててメモリを空ける
+function unloadFish(id) {
+	const a = assets.get(id);
+	if (!a) return;
+	assets.delete(id);
+	for (const g of [a.hi, a.lo]) if (g) {
+		g.dispose();
+		const fg = finGeo.get(g);
+		if (fg && fg !== g) fg.dispose?.();
+	}
+	for (const t of [a.map, a.headMap, ...Object.values(a.photos ?? {})]) if (t?.isTexture) {
+		t.dispose();
+		t.image?.close?.();
+	}
 }
 function first(gltf) {
 	let mesh = null;
@@ -33604,4 +33634,4 @@ var FishActor = class FishActor {
 function createFish(id, lengthCm) {
 	return new FishActor(id, lengthCm);
 }
-export { FISH, FishActor, MOTIONS, SOFT_FINS, createFish, fishStats, loadFish, refreshFish };
+export { FISH, FishActor, MOTIONS, SOFT_FINS, createFish, fishStats, loadFish, refreshFish, unloadFish };
