@@ -14,15 +14,22 @@ export const RARITY = {
 export const RANKS = ['N', 'R', 'SR', 'UR', 'LR'];
 
 // 図鑑の並び: レアリティ順 → 元の並び
-const order = DATA.map((d, i) => [d, i]).sort((a, b) => RANKS.indexOf(a[0][2]) - RANKS.indexOf(b[0][2]) || a[1] - b[1]);
-// ぬいぐるみ風の魚は入れない。抜いた分は番号を詰める（前の番号で保存された記録は migrateIds で読み替える）
+const sortKeys = rOf => DATA.map((d, i) => [d, i]).sort((a, b) => RANKS.indexOf(rOf(a[0])) - RANKS.indexOf(rOf(b[0])) || a[1] - b[1]).map(([d]) => d[0]);
+// ぬいぐるみ風の魚は入れない
 const DROP = new Set(['chibidai']);
-const OLD_ID = Object.fromEntries(order.map(([[key]], i) => [i + 1, key]));
-export const FISH = order.filter(([[key]]) => !DROP.has(key)).map(([[key, name, r]], i) => ({ id: i + 1, key, name, r }));
+// 番号の移り変わり（前の番号で保存された記録は migrateIds で読み替える）
+//  v1: はじめの並び / v2: ぬいぐるみ風の魚を抜いて詰め、コスモグッピーを末尾に追加
+//  v3: LR をコスモグッピーだけにし、ほかの LR の魚は UR に移した（いまの並び）
+const WAS_LR = new Set(['gamingchinanago', 'kuromaguro', 'asianarowana', 'napoleon', 'nishikigoi']);
+const oldOrder = sortKeys(d => WAS_LR.has(d[0]) ? 'LR' : d[2]);
+const OLD_KEYS = { 1: oldOrder.filter(k => k !== 'cosmoguppy'), 2: oldOrder.filter(k => !DROP.has(k)) };
+const byKey = Object.fromEntries(DATA.map(d => [d[0], d]));
+export const FISH = sortKeys(d => d[2]).filter(k => !DROP.has(k)).map((key, i) => ({ id: i + 1, key, name: byKey[key][1], r: byKey[key][2] }));
 const NEW_ID = Object.fromEntries(FISH.map(f => [f.key, f.id]));
-export function migrateIds(c) {
-  const o = {};
-  for (const [id, n] of Object.entries(c)) { const k = OLD_ID[id]; if (k && NEW_ID[k]) o[NEW_ID[k]] = n; }
+export const SAVE_V = 3;
+export function migrateIds(c, v) {
+  const keys = OLD_KEYS[v] || OLD_KEYS[1], o = {};
+  for (const [id, n] of Object.entries(c)) { const k = keys[id - 1]; if (k && NEW_ID[k]) o[NEW_ID[k]] = n; }
   return o;
 }
 export const BY_ID = Object.fromEntries(FISH.map(f => [f.id, f]));
@@ -84,7 +91,10 @@ export async function buildFish(f, motion = 'swim') {
   return c;
 }
 
+// true の間は、釣れる魚がすべて LR（コスモグッピー）になる。元の確率に戻すときは false にする
+const LR_ALWAYS = true;
 export function rollRarity(min = 'N') {
+  if (LR_ALWAYS) return 'LR';
   const from = RANKS.indexOf(min), pool = RANKS.slice(from);
   const tot = pool.reduce((a, r) => a + RARITY[r].w, 0);
   let x = Math.random() * tot;

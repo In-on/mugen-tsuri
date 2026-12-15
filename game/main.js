@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Water } from 'three/addons/objects/Water.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { FISH, RARITY, RANKS, buildFish, migrateIds, rollFish, thumbURL, updateFish } from './fish.js';
+import { FISH, RARITY, RANKS, SAVE_V, buildFish, migrateIds, rollFish, thumbURL, updateFish } from './fish.js';
 import { initAudio, SFX, setSound, soundOn, duckMusic } from './audio.js';
 
 const $ = id => document.getElementById(id);
@@ -13,11 +13,11 @@ const FORCE = (/[?&]force=(N|R|SR|UR|LR)/.exec(location.search) || [])[1] || 'N'
 
 // ---------------- save ----------------
 const KEY = 'mugen-tsuri-v2';
-let save = { c: {}, total: 0, v: 2 };
+let save = { c: {}, total: 0, v: SAVE_V };
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.c) save = s; } catch (e) { }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { } };
-// v2: ぬいぐるみ風の魚を抜いて番号を詰めた
-if (save.v !== 2) { save.c = migrateIds(save.c); save.v = 2; persist(); }
+// 魚の番号が変わったら、前の番号の記録を読み替える（fish.js の migrateIds）
+if (save.v !== SAVE_V) { save.c = migrateIds(save.c, save.v); save.v = SAVE_V; persist(); }
 const found = () => Object.keys(save.c).length;
 
 // ---------------- renderer / scene ----------------
