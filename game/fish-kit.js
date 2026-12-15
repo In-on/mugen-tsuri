@@ -517,7 +517,11 @@ var FILES = {
 	madara: "madara",
 	asianarowana: "asianarowana",
 	guppy: "guppy",
-	cosmoguppy: "cosmoguppy", // 無限釣り用：見本の絵から作った手作りの魚（build/make_cosmo.py）
+	cosmoguppy: "cosmoguppy", // 無限釣り用：見本の絵から作った手作りの魚（build/make_fish.py）
+	suishoukujira: "suishoukujira", // 無限釣り用（build/make_fish.py）
+	akebonogoi: "akebonogoi", // 無限釣り用（build/make_fish.py）
+	kinkanryu: "kinkanryu", // 無限釣り用（build/make_fish.py）
+	kasumiuo: "kasumiuo", // 無限釣り用（build/make_fish.py）
 	neonrainbow: "neonrainbow",
 	managatsuo: "managatsuo",
 	budai: "budai",
@@ -1525,7 +1529,7 @@ function swimMaterial(a, instanced = false) {
 		uBend2: { value: new THREE.Vector2(0, .55) },
 		uBend3: { value: new THREE.Vector4(0, 0, 0, 0) },
 		uLeg: { value: new THREE.Vector4(0, 0, hasLegPart(a.hi) ? 1 : 0, 0) },
-		uGaming: { value: new THREE.Vector4(swim.cosmic ? 2 : swim.gaming ? 1 : 0, 0, swim.length, 0) },
+		uGaming: { value: new THREE.Vector4(swim.cosmic ? 2 : swim.picture ? 3 : swim.gaming ? 1 : 0, 0, swim.length, 0) },
 		uRodS: { value: new THREE.Vector4(0, 0, 0, 0) },
 		uRodK: { value: [
 			new THREE.Vector3(),
@@ -1773,8 +1777,13 @@ if (vPart > 5.5 && vPart < 6.5) totalEmissiveRadiance += uEyeGlow * (0.35 + 0.9 
 `;
 var GAMING_FRAG = `
 vec3 gameGlow = vec3(0.0);
+// 無限釣り: 見本の絵から作った魚（uGaming.x = 3）は、水中の光で白っぽくなる分、絵の色の濃さに戻す
+if (uGaming.x > 2.5) {
+  vec3 pc = diffuseColor.rgb;
+  float pl = dot(pc, vec3(0.2126, 0.7152, 0.0722));
+  diffuseColor.rgb = pow(max(mix(vec3(pl), pc, 1.5), 0.0), vec3(1.7));
 // 無限釣り: コスモグッピー（uGaming.x = 2）は、宇宙の模様が尾の方へ流れ、星がまたたく
-if (uGaming.x > 1.5) {
+} else if (uGaming.x > 1.5) {
   float cT = uGaming.y;
   vec2 cp = vModel.xy / max(uGaming.z, 1e-4);
   vec3 cc = diffuseColor.rgb;
@@ -29427,6 +29436,7 @@ async function loadOne(loader, base, id, file, loSuffix = "_lo", key = id, needL
 		const swim = hi.userData.swim;
 		if (GAMING.has(id)) swim.gaming = true;
 		if (id === "cosmoguppy") swim.cosmic = true; // 無限釣り: 宇宙の模様を流す
+		else if (swim.maker === "make_fish") swim.picture = true; // 無限釣り: 見本の絵の色の濃さに戻す
 		const tk = FISH_V2_REBUILT.has(file) && urlOf(base, `${file}.glb`).includes("/v2/") ? id + "@v2" : id;
 		const shared = fixed && !OWN_FIXED_TEXTURE.has(tk) ? assets.get(id)?.map ?? null : null;
 		const photo = shared ?? hi.material.map;
@@ -30017,7 +30027,7 @@ function buildPhotoFish(id, length, batches, asset) {
 			material.map = b.map;
 			uniforms.uHeadTex.value = b.photos?.head ?? blankTexture();
 			uniforms.uCoverTex.value = b.photos?.cover ?? blankTexture();
-			uniforms.uGaming.value.x = b.swim.cosmic ? 2 : b.swim.gaming ? 1 : 0;
+			uniforms.uGaming.value.x = b.swim.cosmic ? 2 : b.swim.picture ? 3 : b.swim.gaming ? 1 : 0;
 			return true;
 		},
 		shade(opacity) {
@@ -31678,6 +31688,62 @@ var ALL_SPECIES = [
 		"id": "cosmoguppy",
 		"en": "Cosmo guppy",
 		"lengthCm": [5, 7],
+		"bodyHeight": .25,
+		"cruise": .5,
+		"burst": 2.5,
+		"glide": .3,
+		"hoverPitch": 0,
+		"finFlutter": .008,
+		"finFlag": .035,
+		"finMove": 1
+	},
+	{
+		"name": "スイショウクジラ",
+		"id": "suishoukujira",
+		"en": "Crystal whale",
+		"lengthCm": [120, 180],
+		"bodyHeight": .25,
+		"cruise": .5,
+		"burst": 2.5,
+		"glide": .3,
+		"hoverPitch": 0,
+		"finFlutter": .008,
+		"finFlag": .035,
+		"finMove": 1
+	},
+	{
+		"name": "アケボノゴイ",
+		"id": "akebonogoi",
+		"en": "Dawn carp",
+		"lengthCm": [40, 60],
+		"bodyHeight": .25,
+		"cruise": .5,
+		"burst": 2.5,
+		"glide": .3,
+		"hoverPitch": 0,
+		"finFlutter": .008,
+		"finFlag": .035,
+		"finMove": 1
+	},
+	{
+		"name": "キンカンリュウ",
+		"id": "kinkanryu",
+		"en": "Gold-ring dragon",
+		"lengthCm": [80, 120],
+		"bodyHeight": .25,
+		"cruise": .5,
+		"burst": 2.5,
+		"glide": .3,
+		"hoverPitch": 0,
+		"finFlutter": .008,
+		"finFlag": .035,
+		"finMove": 1
+	},
+	{
+		"name": "カスミウオ",
+		"id": "kasumiuo",
+		"en": "Mist fish",
+		"lengthCm": [30, 50],
 		"bodyHeight": .25,
 		"cruise": .5,
 		"burst": 2.5,
