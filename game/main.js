@@ -453,7 +453,8 @@ function ripple(p, big = 1) {
   m.rotation.x = -Math.PI / 2; m.position.set(p.x, .03, p.z); scene.add(m);
   ripples.push({ m, t: 0, big });
 }
-// 大物の光の柱：ねじれながら回る竜巻（外側の渦・内側の渦・芯の光・らせんの光の帯・巻き上がる光の粒・水面の渦）
+// 大物の光の柱：ねじれながら昇る竜巻。くっきりした縞や管は使わず、雲のようなぼやけた光の流れを重ねる
+// （外側のもや・外側の渦・内側の渦・芯の光・巻き上がる光の粒・水面の渦）
 // pillarMat.uniforms を全部の部品で共有するので、色や明るさは今までどおり pillarMat.uniforms で変えられる
 const TW_H = 80;
 const twU = { col: { value: new THREE.Color(1, 1, 1) }, t: { value: 0 }, a: { value: 0 }, rb: { value: 0 } };
@@ -464,44 +465,43 @@ void main(){vUv=uv;vec3 p=position;float h=clamp(p.y/${TW_H}.,0.,1.);vH=h;
 float an=spin*t+twist*h;p.xz=rot(an)*p.xz;p+=bendAt(h);
 vec3 n=normal;n.xz=rot(an)*n.xz;vN=normalize(normalMatrix*n);
 vec4 mv=modelViewMatrix*vec4(p,1.);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}`;
-const TW_HEAD = `uniform vec3 col;uniform float t,a,rb,bands,speed,bright;varying vec2 vUv;varying vec3 vN;varying vec3 vV;varying float vH;
+// 周回方向につながる雲模様（なめらかな値ノイズを3段重ね）
+const TW_NOISE = `float hsh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float pn(vec2 p,float per){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+float a=hsh(vec2(mod(i.x,per),i.y)),b=hsh(vec2(mod(i.x+1.,per),i.y)),c=hsh(vec2(mod(i.x,per),i.y+1.)),d=hsh(vec2(mod(i.x+1.,per),i.y+1.));
+return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}
+float fbm(vec2 p,float per){return pn(p,per)*.55+pn(p*2.+3.1,per*2.)*.3+pn(p*4.+7.7,per*4.)*.15;}`;
+const TW_HEAD = `uniform vec3 col;uniform float t,a,rb,per,stretch,rise,bright,seedo;varying vec2 vUv;varying vec3 vN;varying vec3 vV;varying float vH;
 vec3 hue(float h){return clamp(abs(mod(h*6.+vec3(0,4,2),6.)-3.)-1.,0.,1.);}
-vec3 tint(float k){return mix(col,hue(k-t*.4),rb);}
-float fadeH(){return smoothstep(0.,.012,vH)*(1.-smoothstep(.45,1.,vH));}`;
+vec3 tint(float k){return mix(mix(col,vec3(1.),.25),hue(k-t*.3)*.8+.2,rb);}
+float fadeH(){return smoothstep(0.,.015,vH)*(1.-smoothstep(.4,1.,vH));}
+${TW_NOISE}`;
 const twMat = (frag, extra) => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
-  uniforms: { ...twU, spin: { value: 0 }, twist: { value: 0 }, sway: { value: 2 }, bands: { value: 5 }, speed: { value: 6 }, bright: { value: 1 }, ...extra },
+  uniforms: { ...twU, spin: { value: 0 }, twist: { value: 0 }, sway: { value: 2 }, per: { value: 6 }, stretch: { value: 5 }, rise: { value: 1 }, bright: { value: 1 }, seedo: { value: 0 }, ...extra },
   vertexShader: TW_VERT, fragmentShader: TW_HEAD + frag,
 });
-// 渦の壁：ねじれた筋が回りながら上っていく
-const FUNNEL = `void main(){float rim=pow(1.-abs(dot(vN,vV)),1.4);
-float s1=pow(.5+.5*sin(6.2832*(vUv.x*bands+vH*14.)-t*speed),4.);
-float s2=pow(.5+.5*sin(6.2832*(vUv.x*bands*2.-vH*20.)+t*speed*1.6),6.);
-float st=max(s1,s2*.8);
-gl_FragColor=vec4(tint(vH*.8+vUv.x)*(1.1+rim+st*1.4),a*bright*fadeH()*(.12+st*.88)*(.35+rim));}`;
-// 芯の光：脈打ちながら昇る
-const CORE = `void main(){float rim=pow(1.-abs(dot(vN,vV)),1.2);float pu=.6+.4*sin(vH*40.-t*14.);
-gl_FragColor=vec4(tint(vH)*(1.8+rim),a*bright*fadeH()*pu*(.5+rim));}`;
-// らせんの帯：光のかたまりが流れ上る
-const RIBBON = `void main(){float pu=pow(fract(vUv.x*7.-t*1.3),3.);
-gl_FragColor=vec4(tint(vUv.x*2.)*(2.+pu*2.),a*bright*fadeH()*(.35+.65*pu));}`;
+// 渦の壁：雲のような光のすじが回りながら上へ流れる。輪郭は面の向きでぼかす
+const FUNNEL = `void main(){float face=abs(dot(vN,vV));float soft=smoothstep(.0,.55,face);
+vec2 q=vec2(vUv.x*per+seedo,vH*stretch-t*rise);
+float n=fbm(q,per);float n2=fbm(q*vec2(1.,.5)+vec2(0.,-t*rise*.6),per);
+float m=smoothstep(.5,.85,n*.65+n2*.45);
+gl_FragColor=vec4(tint(vH*.8+vUv.x)*(.8+m*1.2),a*bright*fadeH()*soft*(.03+m*.97));}`;
+// 芯の光：やわらかく脈打ちながら昇る
+const CORE = `void main(){float face=abs(dot(vN,vV));float n=fbm(vec2(vUv.x*per,vH*stretch-t*rise),per);
+gl_FragColor=vec4(tint(vH)*1.6,a*bright*fadeH()*pow(face,1.5)*(.35+.65*n));}`;
 const pillar = new THREE.Group();
 const pillarMat = { uniforms: twU };
 {
   const cone = (r0, r1, segs) => { const g = new THREE.CylinderGeometry(r1, r0, TW_H, segs, 90, true); g.translate(0, TW_H / 2, 0); return g; };
-  pillar.add(new THREE.Mesh(cone(1.3, 6.5, 48), twMat(FUNNEL, { spin: { value: 1.6 }, twist: { value: 24 }, bands: { value: 4 }, speed: { value: 7 }, bright: { value: .42 } })));
-  pillar.add(new THREE.Mesh(cone(.8, 3.2, 40), twMat(FUNNEL, { spin: { value: -2.4 }, twist: { value: -34 }, bands: { value: 3 }, speed: { value: -9 }, bright: { value: .55 } })));
-  pillar.add(new THREE.Mesh(cone(.4, .9, 20), twMat(CORE, { bright: { value: .7 } })));
-  // らせんの帯3本
-  for (let k = 0; k < 3; k++) {
-    const pts = [];
-    for (let i = 0; i <= 400; i++) { const h = i / 400, an = h * Math.PI * 2 * 11 + k * Math.PI * 2 / 3, r = 1.4 + 4.6 * h ** 1.2; pts.push(new THREE.Vector3(Math.cos(an) * r, h * TW_H, Math.sin(an) * r)); }
-    const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 600, .2, 6, false);
-    pillar.add(new THREE.Mesh(tube, twMat(RIBBON, { spin: { value: 2.2 }, twist: { value: 0 }, bright: { value: .8 } })));
-  }
-  // 巻き上がる光の粒（位置はシェーダーで計算：回りながら昇り、上ほど広がる）
-  const PNum = 260, seed = new Float32Array(PNum * 4);
-  for (let i = 0; i < PNum; i++) seed.set([Math.random() * 6.283, Math.random(), .6 + Math.random() * .6, .1 + Math.random() * .25], i * 4);
+  // spin と twist の向きを逆にすると、ねじれ模様が上へ昇って見える
+  pillar.add(new THREE.Mesh(cone(3.2, 11, 40), twMat(FUNNEL, { spin: { value: -1 }, twist: { value: 16 }, per: { value: 5 }, stretch: { value: 4 }, rise: { value: .9 }, bright: { value: .22 }, seedo: { value: 11 } })));
+  pillar.add(new THREE.Mesh(cone(1.8, 7, 48), twMat(FUNNEL, { spin: { value: -1.8 }, twist: { value: 30 }, per: { value: 7 }, stretch: { value: 7 }, rise: { value: 1.5 }, bright: { value: .5 } })));
+  pillar.add(new THREE.Mesh(cone(.8, 3.4, 40), twMat(FUNNEL, { spin: { value: 2.6 }, twist: { value: -34 }, per: { value: 6 }, stretch: { value: 9 }, rise: { value: 2.2 }, bright: { value: .45 }, seedo: { value: 37 } })));
+  pillar.add(new THREE.Mesh(cone(.5, 1.2, 24), twMat(CORE, { per: { value: 4 }, stretch: { value: 10 }, rise: { value: 3 }, bright: { value: .22 } })));
+  // 巻き上がる光の粒（位置はシェーダーで計算：回りながら昇り、上ほど広がる）。大きくて淡い、ぼけた光
+  const PNum = 220, seed = new Float32Array(PNum * 4);
+  for (let i = 0; i < PNum; i++) seed.set([Math.random() * 6.283, Math.random(), .5 + Math.random() * .7, .12 + Math.random() * .25], i * 4);
   const pg = new THREE.BufferGeometry();
   pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(PNum * 3), 3));
   pg.setAttribute('seed', new THREE.BufferAttribute(seed, 4));
@@ -509,26 +509,28 @@ const pillarMat = { uniforms: twU };
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
     uniforms: { ...twU, map: { value: GLOW } },
     vertexShader: `uniform float t;attribute vec4 seed;varying float vH;varying float vK;
-      void main(){float h=fract(seed.y+t*seed.w);vH=h;vK=seed.x;float an=seed.x+t*3.+h*60.;float r=(1.2+5.*pow(h,1.2))*seed.z;
+      void main(){float h=fract(seed.y+t*seed.w);vH=h;vK=seed.x;float an=seed.x-t*1.8+h*40.;float r=(1.4+6.*pow(h,1.2))*seed.z;
       vec3 p=vec3(cos(an)*r,h*${TW_H}.,sin(an)*r);p.x+=sin(t*1.1+h*3.)*h*h*2.;p.z+=cos(t*.9+h*2.5)*h*h*2.;
-      vec4 mv=modelViewMatrix*vec4(p,1.);gl_PointSize=clamp(500./-mv.z,2.,28.)*(1.-h*.5);gl_Position=projectionMatrix*mv;}`,
+      vec4 mv=modelViewMatrix*vec4(p,1.);gl_PointSize=clamp(900./-mv.z,3.,60.);gl_Position=projectionMatrix*mv;}`,
     fragmentShader: `uniform vec3 col;uniform float t,a,rb;uniform sampler2D map;varying float vH;varying float vK;
       vec3 hue(float h){return clamp(abs(mod(h*6.+vec3(0,4,2),6.)-3.)-1.,0.,1.);}
-      void main(){vec4 g=texture2D(map,gl_PointCoord);vec3 c=mix(mix(col,vec3(1.),.45),hue(vK+t*.3),rb);
-      gl_FragColor=vec4(c*1.6,.8*g.a*a*smoothstep(0.,.01,vH)*(1.-smoothstep(.6,1.,vH)));}`,
+      void main(){float g=texture2D(map,gl_PointCoord).a;g*=g;vec3 c=mix(mix(col,vec3(1.),.4),hue(vK+t*.3)*.8+.2,rb);
+      gl_FragColor=vec4(c*1.3,.32*g*a*smoothstep(0.,.03,vH)*(1.-smoothstep(.5,1.,vH)));}`,
   });
   const pts = new THREE.Points(pg, pm); pts.frustumCulled = false; pillar.add(pts);
-  // 水面の渦巻き
-  const swirl = new THREE.Mesh(new THREE.CircleGeometry(6, 64), new THREE.ShaderMaterial({
+  // 水面の渦巻き：ぼやけた雲模様が中心へ巻き込む
+  const swirl = new THREE.Mesh(new THREE.CircleGeometry(7, 64), new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
     uniforms: twU,
     vertexShader: 'varying vec2 vP;void main(){vP=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `uniform vec3 col;uniform float t,a,rb;varying vec2 vP;
       vec3 hue(float h){return clamp(abs(mod(h*6.+vec3(0,4,2),6.)-3.)-1.,0.,1.);}
-      void main(){float r=length(vP)/6.,an=atan(vP.y,vP.x);float arm=pow(.5+.5*sin(an*4.+r*14.-t*7.),5.);
-      float f=smoothstep(1.,.5,r)*smoothstep(.02,.12,r);gl_FragColor=vec4(mix(col,hue(r-t*.3),rb)*(1.2+arm*1.5),a*f*(.08+arm*.4));}`,
+      ${TW_NOISE}
+      void main(){float r=length(vP)/7.,an=atan(vP.y,vP.x)/6.2832+.5;
+      float n=fbm(vec2(an*6.+r*3.-t*.5,r*4.+t*.9),6.);float arm=smoothstep(.4,.85,n);
+      float f=smoothstep(1.,.35,r)*smoothstep(.0,.15,r);gl_FragColor=vec4(mix(mix(col,vec3(1.),.3),hue(r-t*.3)*.8+.2,rb)*(1.+arm),a*f*(.05+arm*.3));}`,
   }));
-  swirl.rotation.x = -Math.PI / 2; swirl.position.y = .08; swirl.scale.y = 1; pillar.add(swirl);
+  swirl.rotation.x = -Math.PI / 2; swirl.position.y = .08; pillar.add(swirl);
   pillar.traverse(o => { o.frustumCulled = false; });
 }
 pillar.visible = false; scene.add(pillar);
