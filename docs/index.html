@@ -69,12 +69,19 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .sp{position:absolute;width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 10px 3px var(--rc);pointer-events:none;animation:sp 1.6s ease-out forwards}
 @keyframes sp{from{transform:translate(0,0) scale(1.4);opacity:1}to{transform:translate(var(--dx),var(--dy)) scale(0);opacity:0}}
 /* results */
-#rs{background:#061420f2;gap:14px;justify-content:flex-start;overflow-y:auto;-webkit-overflow-scrolling:touch}
-/* 画面の高さに収まる大きさにする（収まらないときはスクロール。上下は auto で中央寄せ） */
-#rs h2{margin-top:auto}
-#rsOk{margin:0 0 auto;flex-shrink:0;font-size:14px;font-weight:700;color:#fffc;min-height:24px}
-#rs .grid{flex-shrink:0;max-width:calc((var(--vh,1vh) * 100 - 200px) / .6)}
-@media(max-width:520px){#rs .grid{max-width:calc((var(--vh,1vh) * 100 - 200px) / 1.85)}}
+#rs{background:#061420f2;gap:10px;justify-content:center;overflow:hidden;padding-left:8px;padding-right:8px}
+/* カードの並べ方（列×行）と大きさは main.js の layoutRS で画面に合わせて決める */
+#rs h2{flex-shrink:0}
+#rsOk{margin:0;flex-shrink:0;font-size:14px;font-weight:700;color:#fffc;min-height:20px}
+#rs .grid{flex-shrink:0;width:auto;max-width:none;justify-content:center;font-size:14px}
+#rs .cx{height:auto;padding-top:0}
+#rs .cx .fr{padding:5px 5px 7px;gap:3px;justify-content:flex-end;border-radius:14px;border-width:3px}
+#rs .cx .bk{border-radius:14px;border-width:3px}
+#rs .cx .bk::after{font-size:2.6em}
+#rs .cx .fr img{flex:1 1 0;min-height:0;width:100%;height:auto;object-fit:contain;filter:drop-shadow(0 4px 6px #0008)}
+#rs .cx .fr em{position:absolute;top:4px;right:8px;font-size:1.45em;text-shadow:0 0 10px var(--c),0 2px 0 #0008}
+#rs .cx .fr b{font-size:1em;line-height:1.2;flex-shrink:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#rs .cx .nw{font-size:.78em;top:5px;left:5px;padding:2px 7px}
 #rs h2,#dx h2{font-family:"Dela Gothic One";font-size:28px;margin:0}
 .grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;width:min(100%,640px)}
 @media(max-width:520px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.grid .cx:nth-child(10){grid-column:2}}

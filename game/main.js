@@ -453,18 +453,85 @@ function ripple(p, big = 1) {
   m.rotation.x = -Math.PI / 2; m.position.set(p.x, .03, p.z); scene.add(m);
   ripples.push({ m, t: 0, big });
 }
-// light pillar
-const pillarMat = new THREE.ShaderMaterial({
-  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-  uniforms: { col: { value: new THREE.Color(1, 1, 1) }, t: { value: 0 }, a: { value: 0 }, rb: { value: 0 } },
-  vertexShader: 'varying vec2 vUv;varying vec3 vN;varying vec3 vV;void main(){vUv=uv;vN=normalize(normalMatrix*normal);vec4 mv=modelViewMatrix*vec4(position,1.);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}',
-  fragmentShader: `uniform vec3 col;uniform float t,a,rb;varying vec2 vUv;varying vec3 vN;varying vec3 vV;
-  vec3 hue(float h){return clamp(abs(mod(h*6.+vec3(0,4,2),6.)-3.)-1.,0.,1.);}
-  void main(){float rim=pow(1.-abs(dot(vN,vV)),1.5);float f=(1.-vUv.y)*(0.55+.45*sin(vUv.y*30.-t*8.));
-  vec3 c=mix(col,hue(vUv.y*.8-t*.4+vUv.x),rb);gl_FragColor=vec4(c*(1.4+rim),a*f*(.35+rim));}`,
+// 大物の光の柱：ねじれながら回る竜巻（外側の渦・内側の渦・芯の光・らせんの光の帯・巻き上がる光の粒・水面の渦）
+// pillarMat.uniforms を全部の部品で共有するので、色や明るさは今までどおり pillarMat.uniforms で変えられる
+const TW_H = 80;
+const twU = { col: { value: new THREE.Color(1, 1, 1) }, t: { value: 0 }, a: { value: 0 }, rb: { value: 0 } };
+const TW_VERT = `uniform float t,spin,twist,sway;varying vec2 vUv;varying vec3 vN;varying vec3 vV;varying float vH;
+mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+vec3 bendAt(float h){return vec3(sin(t*1.1+h*3.)*h*h*sway,0.,cos(t*.9+h*2.5)*h*h*sway);}
+void main(){vUv=uv;vec3 p=position;float h=clamp(p.y/${TW_H}.,0.,1.);vH=h;
+float an=spin*t+twist*h;p.xz=rot(an)*p.xz;p+=bendAt(h);
+vec3 n=normal;n.xz=rot(an)*n.xz;vN=normalize(normalMatrix*n);
+vec4 mv=modelViewMatrix*vec4(p,1.);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}`;
+const TW_HEAD = `uniform vec3 col;uniform float t,a,rb,bands,speed,bright;varying vec2 vUv;varying vec3 vN;varying vec3 vV;varying float vH;
+vec3 hue(float h){return clamp(abs(mod(h*6.+vec3(0,4,2),6.)-3.)-1.,0.,1.);}
+vec3 tint(float k){return mix(col,hue(k-t*.4),rb);}
+float fadeH(){return smoothstep(0.,.012,vH)*(1.-smoothstep(.45,1.,vH));}`;
+const twMat = (frag, extra) => new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+  uniforms: { ...twU, spin: { value: 0 }, twist: { value: 0 }, sway: { value: 2 }, bands: { value: 5 }, speed: { value: 6 }, bright: { value: 1 }, ...extra },
+  vertexShader: TW_VERT, fragmentShader: TW_HEAD + frag,
 });
-const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.2, 80, 32, 1, true), pillarMat);
-pillar.position.y = 40; pillar.visible = false; scene.add(pillar);
+// 渦の壁：ねじれた筋が回りながら上っていく
+const FUNNEL = `void main(){float rim=pow(1.-abs(dot(vN,vV)),1.4);
+float s1=pow(.5+.5*sin(6.2832*(vUv.x*bands+vH*14.)-t*speed),4.);
+float s2=pow(.5+.5*sin(6.2832*(vUv.x*bands*2.-vH*20.)+t*speed*1.6),6.);
+float st=max(s1,s2*.8);
+gl_FragColor=vec4(tint(vH*.8+vUv.x)*(1.1+rim+st*1.4),a*bright*fadeH()*(.12+st*.88)*(.35+rim));}`;
+// 芯の光：脈打ちながら昇る
+const CORE = `void main(){float rim=pow(1.-abs(dot(vN,vV)),1.2);float pu=.6+.4*sin(vH*40.-t*14.);
+gl_FragColor=vec4(tint(vH)*(1.8+rim),a*bright*fadeH()*pu*(.5+rim));}`;
+// らせんの帯：光のかたまりが流れ上る
+const RIBBON = `void main(){float pu=pow(fract(vUv.x*7.-t*1.3),3.);
+gl_FragColor=vec4(tint(vUv.x*2.)*(2.+pu*2.),a*bright*fadeH()*(.35+.65*pu));}`;
+const pillar = new THREE.Group();
+const pillarMat = { uniforms: twU };
+{
+  const cone = (r0, r1, segs) => { const g = new THREE.CylinderGeometry(r1, r0, TW_H, segs, 90, true); g.translate(0, TW_H / 2, 0); return g; };
+  pillar.add(new THREE.Mesh(cone(1.3, 6.5, 48), twMat(FUNNEL, { spin: { value: 1.6 }, twist: { value: 24 }, bands: { value: 4 }, speed: { value: 7 }, bright: { value: .42 } })));
+  pillar.add(new THREE.Mesh(cone(.8, 3.2, 40), twMat(FUNNEL, { spin: { value: -2.4 }, twist: { value: -34 }, bands: { value: 3 }, speed: { value: -9 }, bright: { value: .55 } })));
+  pillar.add(new THREE.Mesh(cone(.4, .9, 20), twMat(CORE, { bright: { value: .7 } })));
+  // らせんの帯3本
+  for (let k = 0; k < 3; k++) {
+    const pts = [];
+    for (let i = 0; i <= 400; i++) { const h = i / 400, an = h * Math.PI * 2 * 11 + k * Math.PI * 2 / 3, r = 1.4 + 4.6 * h ** 1.2; pts.push(new THREE.Vector3(Math.cos(an) * r, h * TW_H, Math.sin(an) * r)); }
+    const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 600, .2, 6, false);
+    pillar.add(new THREE.Mesh(tube, twMat(RIBBON, { spin: { value: 2.2 }, twist: { value: 0 }, bright: { value: .8 } })));
+  }
+  // 巻き上がる光の粒（位置はシェーダーで計算：回りながら昇り、上ほど広がる）
+  const PNum = 260, seed = new Float32Array(PNum * 4);
+  for (let i = 0; i < PNum; i++) seed.set([Math.random() * 6.283, Math.random(), .6 + Math.random() * .6, .1 + Math.random() * .25], i * 4);
+  const pg = new THREE.BufferGeometry();
+  pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(PNum * 3), 3));
+  pg.setAttribute('seed', new THREE.BufferAttribute(seed, 4));
+  const pm = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+    uniforms: { ...twU, map: { value: GLOW } },
+    vertexShader: `uniform float t;attribute vec4 seed;varying float vH;varying float vK;
+      void main(){float h=fract(seed.y+t*seed.w);vH=h;vK=seed.x;float an=seed.x+t*3.+h*60.;float r=(1.2+5.*pow(h,1.2))*seed.z;
+      vec3 p=vec3(cos(an)*r,h*${TW_H}.,sin(an)*r);p.x+=sin(t*1.1+h*3.)*h*h*2.;p.z+=cos(t*.9+h*2.5)*h*h*2.;
+      vec4 mv=modelViewMatrix*vec4(p,1.);gl_PointSize=clamp(500./-mv.z,2.,28.)*(1.-h*.5);gl_Position=projectionMatrix*mv;}`,
+    fragmentShader: `uniform vec3 col;uniform float t,a,rb;uniform sampler2D map;varying float vH;varying float vK;
+      vec3 hue(float h){return clamp(abs(mod(h*6.+vec3(0,4,2),6.)-3.)-1.,0.,1.);}
+      void main(){vec4 g=texture2D(map,gl_PointCoord);vec3 c=mix(mix(col,vec3(1.),.45),hue(vK+t*.3),rb);
+      gl_FragColor=vec4(c*1.6,.8*g.a*a*smoothstep(0.,.01,vH)*(1.-smoothstep(.6,1.,vH)));}`,
+  });
+  const pts = new THREE.Points(pg, pm); pts.frustumCulled = false; pillar.add(pts);
+  // 水面の渦巻き
+  const swirl = new THREE.Mesh(new THREE.CircleGeometry(6, 64), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+    uniforms: twU,
+    vertexShader: 'varying vec2 vP;void main(){vP=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `uniform vec3 col;uniform float t,a,rb;varying vec2 vP;
+      vec3 hue(float h){return clamp(abs(mod(h*6.+vec3(0,4,2),6.)-3.)-1.,0.,1.);}
+      void main(){float r=length(vP)/6.,an=atan(vP.y,vP.x);float arm=pow(.5+.5*sin(an*4.+r*14.-t*7.),5.);
+      float f=smoothstep(1.,.5,r)*smoothstep(.02,.12,r);gl_FragColor=vec4(mix(col,hue(r-t*.3),rb)*(1.2+arm*1.5),a*f*(.08+arm*.4));}`,
+  }));
+  swirl.rotation.x = -Math.PI / 2; swirl.position.y = .08; swirl.scale.y = 1; pillar.add(swirl);
+  pillar.traverse(o => { o.frustumCulled = false; });
+}
+pillar.visible = false; scene.add(pillar);
 // 衝撃波リング
 function shockwave(p, col, size = 25, dur = .9) {
   const m = new THREE.Mesh(new THREE.RingGeometry(.85, 1, 64), new THREE.MeshBasicMaterial({ color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
@@ -629,7 +696,7 @@ function loop() {
     r.t += dt; const s = .3 + r.t * 1.5 * r.big; r.m.scale.setScalar(s); r.m.material.opacity = .4 * (1 - r.t / 1.6);
     if (r.t > 1.6) { scene.remove(r.m); r.m.geometry.dispose(); ripples.splice(ripples.indexOf(r), 1); }
   }
-  pillarMat.uniforms.t.value = T;
+  twU.t.value = T;
   updateFish(dt);
   renderer.render(scene, camera);
   if ($('rv').classList.contains('on')) renderRV(dt);
@@ -941,13 +1008,36 @@ function reveal(f, isNew, fanfare = true, count = 0) {
 const thumb = f => thumbURL(f);
 
 // ---------------- 10-pull results ----------------
+// 10枚のカードを画面いっぱいに並べる：列×行の組み合わせを試して、いちばん大きく並ぶものを選ぶ
+function layoutRS() {
+  const rs = $('rs'), g = $('rgrid');
+  if (!rs.classList.contains('on')) return;
+  const cs = getComputedStyle(rs), gap = 8;
+  const W = rs.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const H = rs.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - rs.querySelector('h2').offsetHeight - $('rsOk').offsetHeight - 20 - 4;
+  let best = null;
+  for (const [c, r] of [[5, 2], [4, 3], [3, 4], [2, 5]]) {
+    let w = (W - gap * (c - 1)) / c, h = (H - gap * (r - 1)) / r;
+    if (h > w * 1.45) h = w * 1.45;   // 縦長になりすぎない
+    if (w > h / 1.05) w = h / 1.05;   // 横長になりすぎない
+    if (!best || w * h > best.w * best.h) best = { c, r, w: Math.floor(w), h: Math.floor(h) };
+  }
+  g.style.gridTemplateColumns = `repeat(${best.c},${best.w}px)`;
+  g.style.gridAutoRows = best.h + 'px';
+  g.style.gap = gap + 'px';
+  g.style.fontSize = Math.max(11, Math.min(22, best.w * .12)) + 'px';
+  // 最後の段があまったら真ん中に寄せる
+  const rem = 10 % best.c, start = Math.floor((best.c - rem) / 2) + 1;
+  [...g.children].forEach((el, i) => el.style.gridColumn = rem && i >= 10 - rem ? String(start + i - (10 - rem)) : '');
+}
+addEventListener('resize', () => setTimeout(layoutRS, 50));
 function results(list, flags) {
   return new Promise(res => {
     const g = $('rgrid');
     g.innerHTML = list.map((f, i) => `<div class="cx" style="${cvars(rc(f.r))}" data-i="${i}"><div class="in"><div class="bk"></div><div class="fr">${flags[i] ? '<span class="nw">NEW</span>' : ''}<img alt=""><em>${f.r}</em><b>${f.name}</b></div></div></div>`).join('');
     const cards = [...g.children];
     cards.forEach((c, i) => c.querySelector('img').src = thumb(list[i]));
-    $('rs').classList.add('on'); $('rsOk').style.visibility = 'hidden';
+    $('rs').classList.add('on'); $('rsOk').style.visibility = 'hidden'; layoutRS();
     (async () => {
       await wait(.4);
       for (let i = 0; i < 10; i++) {
