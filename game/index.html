@@ -69,7 +69,12 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .sp{position:absolute;width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 10px 3px var(--rc);pointer-events:none;animation:sp 1.6s ease-out forwards}
 @keyframes sp{from{transform:translate(0,0) scale(1.4);opacity:1}to{transform:translate(var(--dx),var(--dy)) scale(0);opacity:0}}
 /* results */
-#rs{background:#061420f2;gap:14px}
+#rs{background:#061420f2;gap:14px;justify-content:flex-start;overflow-y:auto;-webkit-overflow-scrolling:touch}
+/* 画面の高さに収まる大きさにする（収まらないときはスクロール。上下は auto で中央寄せ） */
+#rs h2{margin-top:auto}
+#rsOk{margin-bottom:auto;flex-shrink:0}
+#rs .grid{flex-shrink:0;max-width:calc((var(--vh,1vh) * 100 - 200px) / .6)}
+@media(max-width:520px){#rs .grid{max-width:calc((var(--vh,1vh) * 100 - 200px) / 1.85)}}
 #rs h2,#dx h2{font-family:"Dela Gothic One";font-size:28px;margin:0}
 .grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;width:min(100%,640px)}
 @media(max-width:520px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.grid .cx:nth-child(10){grid-column:2}}

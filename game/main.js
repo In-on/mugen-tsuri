@@ -545,6 +545,7 @@ let camLean = 0, camTilt = 0, fovMul = 1, timeScale = 1, skyTint = 0, baseFov = 
 }
 function resize() {
   const w = innerWidth, h = innerHeight;
+  document.documentElement.style.setProperty('--vh', h / 100 + 'px');   // iPhone のツールバーを除いた本当の高さ
   renderer.setSize(w, h, false); camera.aspect = w / h;
   baseFov = camera.fov = w < h ? 72 : 58; camera.updateProjectionMatrix();
   resizeRV();

@@ -160,6 +160,29 @@ function burst(t, dur, f0, f1, vol = .3, type = 'lowpass', q = .8) {
   n.start(t, rnd(0, 2)); n.stop(t + dur + .05);
 }
 const ok = () => ctx && on;
+// やわらかい音色：サイン波＋少しの三角波を高音カットして、ゆるく立ち上げる（金属っぽさを出さない）
+let sRev = null;
+function sfxRev() { if (!sRev) { sRev = reverb(); sRev.connect(gain(.45, sfx)); } return sRev; }
+function soft(freq, t, dur, vol = .1, { attack = .03, cut = 1800, wet = .35, glide } = {}) {
+  const lp = filt('lowpass', cut, .5), g = gain(0);
+  lp.connect(g); g.connect(sfx); if (wet) { const w = gain(wet); g.connect(w).connect(sfxRev()); }
+  for (const [type, k] of [['sine', 1], ['triangle', .35]]) {
+    const o = ctx.createOscillator(), og = gain(k, lp); o.type = type;
+    o.frequency.setValueAtTime(freq, t); if (glide) o.frequency.exponentialRampToValueAtTime(glide, t + dur);
+    o.connect(og); o.start(t); o.stop(t + dur + .1);
+  }
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+}
+// ふわっと広がる和音（弦楽器のような立ち上がり）
+function pad(freqs, t, dur, vol = .05) {
+  for (const f of freqs) for (const d of [-4, 4]) {
+    const o = ctx.createOscillator(), lp = filt('lowpass', 1400, .4), g = gain(0);
+    o.type = 'triangle'; o.frequency.value = f; o.detune.value = d;
+    o.connect(lp).connect(g); g.connect(sfx); const w = gain(.5); g.connect(w).connect(sfxRev());
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .35); g.gain.setValueAtTime(vol, t + dur * .55); g.gain.linearRampToValueAtTime(0, t + dur);
+    o.start(t); o.stop(t + dur + .05);
+  }
+}
 // リールのギア音用のクリック（金属的な短い音）
 let clickBuf = null;
 function getClick() {
@@ -217,8 +240,8 @@ export const SFX = {
   },
   hit() {
     if (!ok()) return; const t = T();
-    [523, 659, 784, 1047].forEach(f => tone(f, t, .5, 'square', .05));
-    burst(t, .3, 4000, 600, .2, 'highpass');
+    [392, 523, 659, 784].forEach(f => soft(f, t, .7, .07, { attack: .015, cut: 1600 }));
+    tone(110, t, .35, 'sine', .3, sfx, 60); burst(t, .25, 900, 200, .12, 'lowpass');
   },
   // 本格的なリール音：ハンドルを回すギアのカリカリ＋ローターのうなり
   reel(dur = 1.2, power = 0) {
@@ -240,11 +263,17 @@ export const SFX = {
   // ドラグが鳴る「ジィィィーッ」（大物に引っぱられる音）
   drag(dur = .8, vol = 1) {
     if (!ok()) return; const t0 = T();
-    for (let t = 0; t < dur; t += rnd(.011, .02)) click(t0 + t, rnd(.07, .13) * vol * (1 - .4 * t / dur), rnd(1.3, 1.7));
+    // カチカチの金属音ではなく、糸が強く引き出される「シューッ」という擦れ音
+    const n = noise(), bp = filt('bandpass', 500, 1.2), lp = filt('lowpass', 1500, .5), g = gain(0, sfx);
+    n.connect(bp).connect(lp).connect(g);
+    bp.frequency.setValueAtTime(420, t0); bp.frequency.linearRampToValueAtTime(820, t0 + dur);
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.3 * vol, t0 + .06); g.gain.setValueAtTime(.3 * vol, t0 + dur * .7); g.gain.linearRampToValueAtTime(0, t0 + dur);
+    n.start(t0, rnd(0, 2)); n.stop(t0 + dur + .05);
+    tone(70, t0, dur, 'sine', .12 * vol, sfx, 55);
   },
   roll(dur = 1.4) {
     if (!ok()) return; const t0 = T();
-    for (let t = 0, i = 0; t < dur; i++) { burst(t0 + t, .06, 1200, 400, .12 + .25 * t / dur); t += Math.max(.035, .1 - t * .05); }
+    for (let t = 0, i = 0; t < dur; i++) { burst(t0 + t, .08, 500, 160, .14 + .28 * t / dur); t += Math.max(.04, .1 - t * .05); }
   },
   // 心臓の鼓動（だんだん速く）
   heartbeat(dur = 2, level = 2) {
@@ -260,20 +289,19 @@ export const SFX = {
     }
     // 不気味なうなり
     const o = ctx.createOscillator(), g = gain(0, sfx); o.type = 'sawtooth'; o.frequency.setValueAtTime(55, t0); o.frequency.exponentialRampToValueAtTime(110 + level * 30, t0 + dur);
-    const lp = filt('lowpass', 300, 4); o.connect(lp).connect(g); lp.frequency.exponentialRampToValueAtTime(1400, t0 + dur);
+    const lp = filt('lowpass', 220, .7); o.connect(lp).connect(g); lp.frequency.exponentialRampToValueAtTime(600, t0 + dur);
     g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.06, t0 + dur); g.gain.linearRampToValueAtTime(0, t0 + dur + .1);
     o.start(t0); o.stop(t0 + dur + .15);
   },
   // 雷鳴のようなゴロゴロ（UR・LR）
   thunder(v = 1) {
     if (!ok()) return; const t = T();
-    burst(t, .15, 6000, 2000, .25 * v, 'highpass', .5);
-    burst(t + .03, 2.2, 400, 60, .55 * v, 'lowpass', .7);
+    burst(t, 2.4, 320, 50, .6 * v, 'lowpass', .7);
   },
   // 衝撃波のドーン
   boom(v = 1) { if (!ok()) return; const t = T(); tone(90, t, .9, 'sine', .4 * v, sfx, 30); burst(t, .6, 1500, 80, .3 * v, 'lowpass', .7); },
-  rise(dur = 1.2, top = 1800) { if (!ok()) return; const t = T(); tone(220, t, dur, 'sawtooth', .07, sfx, top); tone(330, t, dur, 'triangle', .06, sfx, top * 1.5); },
-  flip(i = 0) { if (!ok()) return; tone(700 + i * 60, T(), .08, 'triangle', .12, sfx, 1400 + i * 80); },
+  rise(dur = 1.2, top = 1800) { if (!ok()) return; const t = T(); soft(220, t, dur, .08, { attack: dur * .7, cut: 1200, glide: Math.min(top, 880) }); soft(330, t, dur, .06, { attack: dur * .7, cut: 1200, glide: Math.min(top, 880) * 1.5 }); },
+  flip(i = 0) { if (!ok()) return; soft(440 + i * 30, T(), .16, .1, { attack: .008, cut: 1500, wet: .15, glide: 700 + i * 40 }); },
   fanfare(r) {
     if (!ok()) return; const t = T();
     const seq = {
@@ -283,14 +311,20 @@ export const SFX = {
       UR: [[392, 0], [523, .1], [659, .2], [784, .3], [1047, .45], [1319, .55], [1568, .65], [2093, .8]],
       LR: [[262, 0], [330, .1], [392, .2], [523, .3], [659, .4], [784, .5], [1047, .6], [1319, .7], [1568, .8], [2093, .95], [2637, 1.1]],
     }[r];
-    const type = r === 'N' || r === 'R' ? 'triangle' : 'square', vol = r === 'N' ? .1 : .08;
-    seq.forEach(([f, d]) => tone(f, t + d, .45, type, vol));
+    // ハープのようなやわらかいアルペジオ → ふわっと広がる和音（高すぎる音は1オクターブ下げる）
+    const vol = r === 'N' ? .11 : .1;
+    seq.forEach(([f, d]) => soft(f > 1600 ? f / 2 : f, t + d, .9, vol, { attack: .006, cut: 2000 }));
     if (r !== 'N') {
-      const end = seq[seq.length - 1][1] + .12, chord = r === 'R' ? [523, 659, 784] : [523, 659, 784, 1047, 1319];
-      chord.forEach(f => { tone(f, t + end, r === 'LR' ? 2.6 : 1.4, 'sawtooth', .035); tone(f * 2, t + end, r === 'LR' ? 2.6 : 1.4, 'sine', .04); });
+      const end = seq[seq.length - 1][1] + .12, chord = r === 'R' ? [262, 330, 392] : [196, 262, 330, 392, 523];
+      pad(chord, t + end, r === 'LR' ? 3.2 : r === 'UR' ? 2.4 : 1.6, r === 'R' ? .025 : .03);
+      soft(131, t + end, r === 'LR' ? 3 : 1.8, .12, { attack: .2, cut: 600, wet: .3 });
     }
-    if (r === 'UR' || r === 'LR') for (let i = 0; i < (r === 'LR' ? 26 : 14); i++) tone(2000 + Math.random() * 3000, t + .9 + i * .07, .4, 'sine', .03);
+    // UR・LR：きらめきは高い金属音ではなく、中音域のやさしいハープの粒
+    if (r === 'UR' || r === 'LR') {
+      const pent = [523, 587, 659, 784, 880, 1047, 1175, 1319];
+      for (let i = 0; i < (r === 'LR' ? 18 : 10); i++) soft(pent[(i * 3) % pent.length], t + .9 + i * .11, .8, .04, { attack: .005, cut: 1800, wet: .6 });
+    }
   },
-  newbie() { if (!ok()) return; const t = T(); tone(1319, t, .15, 'square', .06); tone(1760, t + .1, .3, 'square', .06); },
-  click() { if (!ok()) return; tone(1100, T(), .05, 'triangle', .1); },
+  newbie() { if (!ok()) return; const t = T(); soft(659, t, .5, .1, { attack: .006, cut: 1600 }); soft(988, t + .12, .8, .1, { attack: .006, cut: 1600 }); },
+  click() { if (!ok()) return; soft(880, T(), .07, .08, { attack: .004, cut: 1400, wet: 0 }); },
 };
