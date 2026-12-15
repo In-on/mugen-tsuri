@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Water } from 'three/addons/objects/Water.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { FISH, RARITY, RANKS, buildFish, loadFish, rollFish, thumbURL, updateFish } from './fish.js';
+import { FISH, RARITY, RANKS, buildFish, migrateIds, rollFish, thumbURL, updateFish } from './fish.js';
 import { initAudio, SFX, setSound, soundOn, duckMusic } from './audio.js';
 
 const $ = id => document.getElementById(id);
@@ -13,9 +13,11 @@ const FORCE = (/[?&]force=(N|R|SR|UR|LR)/.exec(location.search) || [])[1] || 'N'
 
 // ---------------- save ----------------
 const KEY = 'mugen-tsuri-v2';
-let save = { c: {}, total: 0 };
+let save = { c: {}, total: 0, v: 2 };
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.c) save = s; } catch (e) { }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { } };
+// v2: ぬいぐるみ風の魚を抜いて番号を詰めた
+if (save.v !== 2) { save.c = migrateIds(save.c); save.v = 2; persist(); }
 const found = () => Object.keys(save.c).length;
 
 // ---------------- renderer / scene ----------------
@@ -702,7 +704,7 @@ async function cast(bs, targets) {
     b.pos.lerpVectors(start, targets[i], k); b.pos.y = THREE.MathUtils.lerp(start.y, 0, k) + Math.sin(Math.PI * k) * (9 + targets[i].distanceTo(start) * .22);
     if (Math.random() < .5) spray(b.pos, 1, new THREE.Color(.8, .9, 1), .2, .3);
   }, t => t).then(() => {
-    b.state = 'float'; ripple(b.pos, 1.3); spray(b.pos, 40, new THREE.Color(1, 1, 1), 1.6, 3.5); if (i < 3) SFX.splash(.45);
+    b.state = 'float'; ripple(b.pos, 1.3); spray(b.pos, 40, new THREE.Color(1, 1, 1), 1.6, 3.5); SFX.splash(.45);
   }))));
   rodPivot.rotation.set(ROD.x, ROD.y, ROD.z); rodPivot.position.set(.36, -.6, -.42); camLean = 0; camTilt = 0;
 }
@@ -728,9 +730,8 @@ function hintFor(r) {
   return r;
 }
 let jumpFish = null;
-async function reelAndJump(b, f, first, many = false) {
+async function reelAndJump(b, f, first, many = false, fmP = prepFish(f, 'air')) {
   const r = f.r, ri = RANKS.indexOf(r);
-  const fmP = buildFish(f, 'air');
   const long = ri >= 3 ? 1.2 : 0;
   b.taut = 1;
   const p0 = b.pos.clone(), l0 = rig.worldToLocal(p0.clone()), p1 = W(l0.x * .45, Math.max(l0.z * .45, -12));
@@ -810,10 +811,11 @@ async function fishOnce() {
   if (busy) return; busy = true; showCtl(false); clearMsg();
   const before = found();
   const f = rollFish(FORCE), r = f.r, first = hintFor(r);
-  loadFish(f);
   const b = bobbers[0];
   await faceFront();
   await cast([b], [W(rnd(-2.2, 2.5), -rnd(SP().dmax * .65, SP().dmax * .85))]);
+  // 魚の読み込みは重いので、竿を振っている間ではなく浮が落ち着いてから始める
+  const fmP = prepFish(f, 'air');
   msg('アタリを待っています…', '#fff', true, 0);
   await wait(rnd(1.2, 2.2));
   if (RANKS.indexOf(first) >= 1) { glowTo(b, colOf(first), .9); SFX.newbie(); }
@@ -824,7 +826,7 @@ async function fishOnce() {
   SFX.hit(); vib([100, 50, 100]); shake = 1;
   msg(first === 'LR' ? '超大物 HIT!!!' : RANKS.indexOf(first) >= 2 ? '大物 HIT!!' : 'HIT!', RANKS.indexOf(first) >= 1 ? rc(first) : '#fff', false, 1);
   await wait(.4);
-  await reelAndJump(b, f, first);
+  await reelAndJump(b, f, first, false, fmP);
   calmDown(); edge('#fff', false);
   const isNew = record(f);
   await reveal(f, isNew, true);
@@ -839,11 +841,12 @@ async function fishTen() {
   const before = found();
   const list = Array.from({ length: 9 }, () => rollFish());
   list.push(list.some(f => RANKS.indexOf(f.r) >= 2) ? rollFish() : rollFish('SR'));
-  list.forEach(f => loadFish(f));
+  const best = list.reduce((a, f) => RANKS.indexOf(f.r) > RANKS.indexOf(a.r) ? f : a);
   await faceFront();
   const tg = list.map((_, i) => W(-6.5 + i * 1.45 + rnd(-.4, .4), -rnd(SP().dmax * .5, SP().dmax * .94)));
   await cast(bobbers, tg);
   msg('10本の仕掛けを投げた！', '#fff', true, 0);
+  const fmP = prepFish(best, 'air'); // ほかの魚は結果画面で押したときに読む
   await wait(rnd(1.2, 1.8));
   clearMsg();
   // sequential bites with colour hints
@@ -853,7 +856,6 @@ async function fishTen() {
     b.sink = .25; SFX.plop(); ripple(b.pos); spray(b.pos, 14, colOf(r), 1.3, 2.4); vib(20);
     await wait(.17);
   }
-  const best = list.reduce((a, f) => RANKS.indexOf(f.r) > RANKS.indexOf(a.r) ? f : a);
   if (RANKS.indexOf(best.r) >= 2) await omen(bobbers[list.indexOf(best)], hintFor(best.r));
   SFX.hit(); shake = 1.2; vib([100, 50, 200]);
   msg('大漁!!', rc(best.r), false, 1.2);
@@ -861,7 +863,7 @@ async function fishTen() {
   // reel everything in; the best one jumps
   const bi = list.indexOf(best), bb = bobbers[bi];
   for (const b of bobbers) if (b !== bb) { b.taut = 1; const dv = rig.position.clone().sub(b.pos).setY(0).normalize().multiplyScalar(.25); tween(1.2, k => { b.pos.add(dv); b.pos.y = -.2; }).then(() => { b.g.visible = false; b.state = 'off'; }); }
-  await reelAndJump(bb, best, hintFor(best.r), true);
+  await reelAndJump(bb, best, hintFor(best.r), true, fmP);
   calmDown(); edge('#fff', false);
   const flags = list.map(f => record(f)); // NEW only on the first copy in this batch
   await results(list, flags);
@@ -1005,6 +1007,45 @@ $('dgrid').onclick = e => {
 $('dexBtn').onclick = () => { if (busy) return; SFX.click(); $('dx').classList.add('on'); renderDex(); };
 $('dxClose').onclick = () => { SFX.click(); $('dx').classList.remove('on'); };
 
+// ---------------- かくつき対策 ----------------
+// 景色に透過する素材があるため、three.js は画面とは別に「裏の画用紙」にも描く。そちら用のシェーダーも先に作る
+const passRT = new THREE.WebGLRenderTarget(1, 1);
+function compileAll(obj) {
+  const a = renderer.compileAsync(obj, camera, scene);
+  const prev = renderer.getRenderTarget(); renderer.setRenderTarget(passRT);
+  const b = renderer.compileAsync(obj, camera, scene);
+  renderer.setRenderTarget(prev);
+  return Promise.all([a, b]).catch(() => { });
+}
+// 魚を出す前に描画の準備（シェーダーと画像の転送）を済ませておく
+async function prepFish(f, motion) {
+  const m = await buildFish(f, motion);
+  await compileAll(m);
+  m.traverse(o => { for (const mt of [].concat(o.material || [])) for (const k in mt) if (mt[k] && mt[k].isTexture) renderer.initTexture(mt[k]); });
+  return m;
+}
+// 起動時に、あとで初めて出てくるもの（浮・光の柱・波紋・後光・魚）の描画準備をまとめて済ませる。
+// 魚は1匹ずっと持っておく：魚が全部消えると three.js が魚用の描画プログラムを捨て、次に釣った瞬間に作り直して止まるため
+let keepFish = null;
+async function warmUp() {
+  const shown = [];
+  const show = o => { if (!o.visible) { o.visible = true; shown.push(o); } };
+  bobbers.forEach(b => { show(b.g); show(b.line); }); show(pillar);
+  const g = new THREE.Group(); g.position.copy(rig.position); scene.add(g);
+  g.add(new THREE.Mesh(new THREE.RingGeometry(.9, 1, 8), ripM.clone()));
+  g.add(new THREE.Mesh(new THREE.RingGeometry(.85, 1, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })));
+  g.add(new THREE.Sprite(new THREE.SpriteMaterial({ map: RAYS, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })));
+  try {
+    keepFish = await buildFish(FISH[0], 'air'); // シーンには入れない（入れると消したときに捨てられる）
+    await compileAll(keepFish);
+    await rvR.compileAsync(keepFish, rvC, rvS);
+  } catch (e) { console.warn('warm fish', e); }
+  await compileAll(scene);
+  renderer.render(scene, camera);
+  scene.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+  shown.forEach(o => o.visible = false);
+}
+
 // ---------------- buttons ----------------
 $('b1').onclick = () => { SFX.click(); fishOnce(); };
 $('b10').onclick = () => fishTen();
@@ -1018,7 +1059,7 @@ $('go').onclick = () => {
 
 resize(); updateHUD();
 renderer.setAnimationLoop(loop);
-loaded.then(() => { $('load').style.display = 'none'; $('go').style.display = ''; })
+loaded.then(() => { $('load').textContent = '釣り場を準備中… 99%'; return warmUp(); }).then(() => { $('load').style.display = 'none'; $('go').style.display = ''; })
   .catch(e => { $('load').textContent = '読み込みに失敗しました: ' + e.message; });
 // 確認用（?debug のときだけ中身を見られるようにする）
 if (/[?&]debug/.test(location.search)) window.__g = { THREE, scene, camera, rig, clock, step: n => { const g = clock.getDelta; clock.getDelta = () => .05; for (let i = 0; i < n; i++) loop(); clock.getDelta = g; }, renderer, beamMat, water, setSpot, walkTo, SPOTS, sunL, aimSun, FISH, buildFish, rvR, rvS, rvC };

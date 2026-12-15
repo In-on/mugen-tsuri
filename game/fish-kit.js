@@ -1566,7 +1566,7 @@ function swimMaterial(a, instanced = false) {
 		uExpr: { value: new THREE.Vector4() },
 		uExpr2: { value: new THREE.Vector4() },
 		uEyeGlow: { value: new THREE.Color(0, 0, 0) },
-		uEyeTurn: { value: swim.crafted ? .4 : 1 },
+		uEyeTurn: { value: 0 }, // 目はきょろきょろさせない（無限釣り用の変更）
 		uEyeSlide: { value: new THREE.Vector3(...swim.eyeSlide ?? [
 			0,
 			0,

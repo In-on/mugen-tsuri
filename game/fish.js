@@ -15,7 +15,16 @@ export const RANKS = ['N', 'R', 'SR', 'UR', 'LR'];
 
 // 図鑑の並び: レアリティ順 → 元の並び
 const order = DATA.map((d, i) => [d, i]).sort((a, b) => RANKS.indexOf(a[0][2]) - RANKS.indexOf(b[0][2]) || a[1] - b[1]);
-export const FISH = order.map(([[key, name, r]], i) => ({ id: i + 1, key, name, r }));
+// ぬいぐるみ風の魚は入れない。抜いた分は番号を詰める（前の番号で保存された記録は migrateIds で読み替える）
+const DROP = new Set(['chibidai']);
+const OLD_ID = Object.fromEntries(order.map(([[key]], i) => [i + 1, key]));
+export const FISH = order.filter(([[key]]) => !DROP.has(key)).map(([[key, name, r]], i) => ({ id: i + 1, key, name, r }));
+const NEW_ID = Object.fromEntries(FISH.map(f => [f.key, f.id]));
+export function migrateIds(c) {
+  const o = {};
+  for (const [id, n] of Object.entries(c)) { const k = OLD_ID[id]; if (k && NEW_ID[k]) o[NEW_ID[k]] = n; }
+  return o;
+}
 export const BY_ID = Object.fromEntries(FISH.map(f => [f.id, f]));
 export const thumbURL = f => `thumbs/${f.key}.webp`;
 

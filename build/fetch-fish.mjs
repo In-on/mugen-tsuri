@@ -8,7 +8,7 @@ const OUT = '../game/fish/v2/';
 mkdirSync(OUT, { recursive: true });
 const man = await (await fetch(BASE + 'kit/manifest.json')).json();
 const keys = Object.keys(man.items);
-const items = Object.entries(man.items).filter(([k, v]) => v.kit === 'fish' && !k.startsWith('plush') && k !== 'jinmengyo');
+const items = Object.entries(man.items).filter(([k, v]) => v.kit === 'fish' && !k.startsWith('plush') && k !== 'jinmengyo' && k !== 'chibidai');
 const files = items.flatMap(([, v]) => v.files.filter(f => !f.path.endsWith('_lo.glb')));
 const list = items.map(([k, v]) => ({ key: k, ja: v.name.ja, en: v.name.en }))
   .sort((a, b) => keys.indexOf(a.key) - keys.indexOf(b.key));

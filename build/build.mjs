@@ -1,6 +1,6 @@
 // 1本のJSにまとめる（three r187。魚の表示は Fish Kit = game/fish-kit.js）
 import * as esbuild from 'esbuild';
-import { cpSync, mkdirSync } from 'fs';
+import { cpSync, mkdirSync, rmSync } from 'fs';
 const out = '../docs';
 mkdirSync(out + '/assets', { recursive: true });
 await esbuild.build({
@@ -10,6 +10,7 @@ await esbuild.build({
 });
 cpSync('../game/index.html', out + '/index.html');
 cpSync('../game/assets/scene.glb', out + '/assets/scene.glb');
+rmSync(out + '/fish', { recursive: true, force: true }); rmSync(out + '/thumbs', { recursive: true, force: true });
 cpSync('../game/fish', out + '/fish', { recursive: true });
 cpSync('../game/thumbs', out + '/thumbs', { recursive: true });
 console.log('built');
