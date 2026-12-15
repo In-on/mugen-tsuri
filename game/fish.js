@@ -1,7 +1,7 @@
 // 魚データと3Dモデル読み込み
 // モデル・テクスチャ: なちゃっと水族館 (https://cda-social.github.io/aquarium/) の CC0 素材
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as KIT from './fish-kit.js';
 import DATA from './fishdata.js';
 
 export const RARITY = {
@@ -19,34 +19,39 @@ export const FISH = order.map(([[key, name, r]], i) => ({ id: i + 1, key, name, 
 export const BY_ID = Object.fromEntries(FISH.map(f => [f.id, f]));
 export const thumbURL = f => `thumbs/${f.key}.webp`;
 
-const loader = new GLTFLoader();
+// 魚の表示は Fish Kit（なちゃっと水族館, CC0）でする。
+// 読み込み後にヒレのふち・口先・尾の付け根を整え、半透明のヒレを重ね、体とヒレを波のように動かす。
 const cache = new Map();
-// 魚のGLBを読み込み、長さ1・中心原点・頭が+X に正規化したテンプレートを返す
 export function loadFish(f) {
   if (cache.has(f.key)) return cache.get(f.key);
-  const p = loader.loadAsync(`fish/${f.key}.glb`).then(g => {
-    const inner = g.scene;
-    inner.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(inner), sz = new THREE.Vector3(), ctr = new THREE.Vector3();
-    box.getSize(sz); box.getCenter(ctr);
-    const s = 1 / Math.max(sz.x, sz.y * 1.35, sz.z);
-    inner.position.sub(ctr);
-    inner.traverse(o => {
-      if (!o.isMesh) return;
-      o.frustumCulled = false;
-      for (const m of [].concat(o.material)) { m.depthWrite = true; m.alphaTest = .04; }
-    });
-    const root = new THREE.Group(); root.add(inner); root.scale.setScalar(s);
-    return root;
+  const p = KIT.loadFish('fish/v2/', [f.key]).then(() => {
+    if (!KIT.FISH.some(x => x.id === f.key)) throw new Error('no fish ' + f.key);
   });
   p.catch(() => cache.delete(f.key));
   cache.set(f.key, p);
   return p;
 }
-// テンプレートの複製（ジオメトリ・マテリアルは共有）
-export async function buildFish(f) {
-  const c = (await loadFish(f)).clone(true);
-  c.userData = { fish: f };
+// 動いている魚（シーンに入っている間だけ毎フレーム動かす）
+const live = new Set();
+const inScene = o => { while (o.parent) o = o.parent; return o.isScene; };
+export function updateFish(dt) {
+  for (const a of live) {
+    if (inScene(a.object)) { a.seen = true; a.update(dt); }
+    else if (a.seen) { live.delete(a); a.dispose(); }
+  }
+}
+// 長さ1・中心原点・頭が+X の魚を返す。fish.userData.actor.setMotion('air') などで動きを変えられる
+export async function buildFish(f, motion = 'swim') {
+  await loadFish(f);
+  const a = KIT.createFish(f.key, 100);
+  a.setMotion(motion);
+  a.object.rotation.y = Math.PI / 2;
+  a.update(1 / 60);
+  live.add(a);
+  const c = new THREE.Group();
+  c.add(a.object);
+  c.traverse(o => { o.frustumCulled = false; });
+  c.userData = { fish: f, actor: a };
   return c;
 }
 

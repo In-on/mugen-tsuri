@@ -1,4 +1,4 @@
-// 古いiOS Safariでも動く1本のJSにまとめる（three r162 は WebGL1 にも自動で切り替わる）
+// 1本のJSにまとめる（three r187。魚の表示は Fish Kit = game/fish-kit.js）
 import * as esbuild from 'esbuild';
 import { cpSync, mkdirSync } from 'fs';
 const out = '../docs';

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Water } from 'three/addons/objects/Water.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { FISH, RARITY, RANKS, buildFish, loadFish, rollFish, thumbURL } from './fish.js';
+import { FISH, RARITY, RANKS, buildFish, loadFish, rollFish, thumbURL, updateFish } from './fish.js';
 import { initAudio, SFX, setSound, soundOn, duckMusic } from './audio.js';
 
 const $ = id => document.getElementById(id);
@@ -628,7 +628,7 @@ function loop() {
     if (r.t > 1.6) { scene.remove(r.m); r.m.geometry.dispose(); ripples.splice(ripples.indexOf(r), 1); }
   }
   pillarMat.uniforms.t.value = T;
-  if (jumpFish && jumpFish.userData.tail) jumpFish.userData.tail.rotation.y = Math.sin(T * 22) * .5;
+  updateFish(dt);
   renderer.render(scene, camera);
   if ($('rv').classList.contains('on')) renderRV(dt);
 }
@@ -730,7 +730,7 @@ function hintFor(r) {
 let jumpFish = null;
 async function reelAndJump(b, f, first, many = false) {
   const r = f.r, ri = RANKS.indexOf(r);
-  const fmP = buildFish(f);
+  const fmP = buildFish(f, 'air');
   const long = ri >= 3 ? 1.2 : 0;
   b.taut = 1;
   const p0 = b.pos.clone(), l0 = rig.worldToLocal(p0.clone()), p1 = W(l0.x * .45, Math.max(l0.z * .45, -12));

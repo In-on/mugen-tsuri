@@ -14,7 +14,8 @@ https://in-on.github.io/mugen-tsuri/ をスマホのブラウザで開くと遊�
 - `blender/build_forest.py` … 森の湖（地形・湖底・滝・広葉樹・茂み・シダ・草花・岩・桟橋・釣りスポット・釣り竿）を作る Blender スクリプト（いま使っている釣り場）
 - `blender/build_scene.py` … 以前の幻想的な湖の釣り場（今は使っていない）
 - `blender/thumbs.py` … 図鑑用の魚サムネイルを Blender で描画
-- `build/fetch-fish.mjs` … 魚モデルを `game/fish/` に取得
+- `build/fetch-fish.mjs` … 魚モデルを `game/fish/v2/` に取得
+- `game/fish-kit.js` … なちゃっと水族館の Fish Kit（CC0）。魚のヒレ・尾の整形、半透明のヒレ、泳ぐ動きを担当
 - `build/build.mjs` … `game/` を1本のJSへまとめて `docs/` に出力
 
 ## ビルド

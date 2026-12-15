@@ -12,6 +12,6 @@
   "type": "commonjs",
   "dependencies": {
     "esbuild": "^0.24.2",
-    "three": "^0.162.0"
+    "three": "^0.187.0"
   }
 }
