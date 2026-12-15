@@ -1781,7 +1781,7 @@ vec3 gameGlow = vec3(0.0);
 if (uGaming.x > 2.5) {
   vec3 pc = diffuseColor.rgb;
   float pl = dot(pc, vec3(0.2126, 0.7152, 0.0722));
-  diffuseColor.rgb = pow(max(mix(vec3(pl), pc, 1.5), 0.0), vec3(1.7));
+  diffuseColor.rgb = pow(max(mix(vec3(pl), pc, 1.4), 0.0), vec3(1.45));
 // 無限釣り: コスモグッピー（uGaming.x = 2）は、宇宙の模様が尾の方へ流れ、星がまたたく
 } else if (uGaming.x > 1.5) {
   float cT = uGaming.y;
@@ -29436,7 +29436,7 @@ async function loadOne(loader, base, id, file, loSuffix = "_lo", key = id, needL
 		const swim = hi.userData.swim;
 		if (GAMING.has(id)) swim.gaming = true;
 		if (id === "cosmoguppy") swim.cosmic = true; // 無限釣り: 宇宙の模様を流す
-		else if (swim.maker === "make_fish") swim.picture = true; // 無限釣り: 見本の絵の色の濃さに戻す
+		else if (swim.maker === "make_fish" || swim.maker === "fish_model") swim.picture = true; // 無限釣り: 見本の絵の色の濃さに戻す
 		const tk = FISH_V2_REBUILT.has(file) && urlOf(base, `${file}.glb`).includes("/v2/") ? id + "@v2" : id;
 		const shared = fixed && !OWN_FIXED_TEXTURE.has(tk) ? assets.get(id)?.map ?? null : null;
 		const photo = shared ?? hi.material.map;

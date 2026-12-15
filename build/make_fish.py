@@ -1,4 +1,5 @@
-# 見本の絵（横向きの魚）から、その形と見た目そのままの魚を作る。
+# 見本の絵（横向きの魚）から魚を作る。コスモグッピーはこのファイルの切り抜きの作り（build_cutout）、
+# ほかの LR の魚はキットと同じ部品の作り（fish_model.py）。以下は切り抜きの作りの説明
 # 1. 見本の絵から白い背景を抜いて魚を切り抜く（これがそのまま魚の表面の絵になる）
 # 2. 体の輪郭から丸みのある立体の体を作り、ヒレは輪郭どおりの薄い板にする
 #    （体の下に付くヒレは左右1枚ずつ、体の横から外へ少し開く）
@@ -22,24 +23,50 @@ FISHES = {
                              (1150, 356), (1200, 372), (1250, 390), (1290, 402), (1330, 410), (1345, 430), (1340, 462), (1320, 482),
                              (1280, 487), (1240, 497), (1200, 510), (1150, 525), (1100, 535), (1040, 542), (990, 543), (950, 538),
                              (900, 522), (860, 500), (830, 478), (812, 455), (802, 437)]),
-    'suishoukujira': dict(name='スイショウクジラ', src='ref/sheet1.jpg', crop=(430, 20, 1410, 512), length=1.5,
-                          body=[(440, 290), (470, 258), (520, 225), (600, 197), (700, 180), (800, 185), (900, 200), (1000, 222), (1100, 248),
-                                (1200, 266), (1240, 274), (1250, 283), (1240, 292), (1200, 293), (1100, 298), (1000, 307), (900, 322),
-                                (800, 336), (700, 346), (600, 347), (500, 337), (455, 315)]),
-    'akebonogoi': dict(name='アケボノゴイ', src='ref/sheet1.jpg', crop=(433, 537, 1410, 916), length=.5,
-                       body=[(445, 750), (460, 720), (500, 680), (560, 648), (620, 633), (700, 645), (800, 672), (900, 697), (1000, 712),
-                             (1060, 722), (1075, 735), (1060, 750), (1000, 756), (900, 770), (800, 790), (700, 808), (600, 812), (520, 800), (470, 782)]),
-    'kinkanryu': dict(name='キンカンリュウ', src='ref/sheet2.jpg', crop=(578, 47, 1566, 474), length=1.0, grow=26, pairs=False,
-                      body=[(590, 240), (610, 215), (650, 192), (720, 170), (800, 172), (900, 192), (1000, 215), (1100, 238), (1200, 238),
-                            (1270, 213), (1330, 183), (1400, 162), (1450, 170), (1490, 195), (1495, 222), (1460, 232), (1400, 242), (1330, 262),
-                            (1270, 292), (1200, 322), (1100, 342), (1000, 336), (900, 322), (800, 310), (700, 300), (640, 280), (605, 260)]),
-    'kasumiuo': dict(name='カスミウオ', src='ref/sheet2.jpg', crop=(604, 536, 1579, 908), length=.4,
-                     body=[(615, 690), (640, 660), (700, 632), (780, 620), (860, 626), (950, 645), (1050, 665), (1150, 680), (1240, 690),
-                           (1290, 694), (1295, 700), (1285, 708), (1200, 713), (1100, 726), (1000, 741), (900, 751), (800, 756), (700, 746), (640, 720)]),
 }
 
 
-def build(key, cfg):
+def write_glb(key, swim, pos, nor, uv, fin, piv, idx, atlas_img):
+    """Fish Kit の形（_FIN・_PIV・位置・法線・UV と、1枚のテクスチャ）で glb を書き出す"""
+    buf = io.BytesIO(); views = []; accs = []
+    def add(arr, target=None, typ=None, ctype=5126, minmax=False):
+        while buf.tell() % 4: buf.write(b'\0')
+        off = buf.tell(); b = arr.tobytes(); buf.write(b)
+        v = {'buffer': 0, 'byteOffset': off, 'byteLength': len(b)}
+        if target: v['target'] = target
+        views.append(v)
+        if typ is None: return len(views) - 1
+        a = {'bufferView': len(views) - 1, 'componentType': ctype, 'count': int(arr.shape[0]), 'type': typ}
+        if minmax: a['min'] = arr.min(0).tolist(); a['max'] = arr.max(0).tolist()
+        accs.append(a); return len(accs) - 1
+    aF = add(fin, 34962, 'VEC3'); aP = add(piv, 34962, 'VEC3')
+    aX = add(pos, 34962, 'VEC3', minmax=True); aN = add(nor, 34962, 'VEC3'); aU = add(uv, 34962, 'VEC2')
+    aI = add(idx, 34963, 'SCALAR', 5125 if idx.dtype == np.uint32 else 5123)
+    wb = io.BytesIO(); atlas_img.save(wb, 'WEBP', quality=90, method=6)
+    vImg = add(np.frombuffer(wb.getvalue(), np.uint8))
+    while buf.tell() % 4: buf.write(b'\0')
+    j = {'asset': {'version': '2.0', 'generator': 'mugen-tsuri make_fish.py'},
+         'scene': 0, 'scenes': [{'nodes': [0]}],
+         'nodes': [{'mesh': 0, 'name': key, 'extras': {'swim': swim}}],
+         'meshes': [{'name': key, 'primitives': [{'attributes': {'_FIN': aF, '_PIV': aP, 'POSITION': aX, 'NORMAL': aN, 'TEXCOORD_0': aU}, 'indices': aI, 'material': 0}]}],
+         'materials': [{'name': key, 'alphaMode': 'BLEND', 'doubleSided': True, 'pbrMetallicRoughness': {'baseColorTexture': {'index': 0}, 'metallicFactor': 0, 'roughnessFactor': .4}}],
+         'textures': [{'sampler': 0, 'extensions': {'EXT_texture_webp': {'source': 0}}}],
+         'samplers': [{'magFilter': 9729, 'minFilter': 9987}],
+         'images': [{'bufferView': vImg, 'mimeType': 'image/webp', 'name': key + '_atlas'}],
+         'extensionsUsed': ['EXT_texture_webp'],
+         'accessors': accs, 'bufferViews': views, 'buffers': [{'byteLength': buf.tell()}]}
+    js = json.dumps(j, ensure_ascii=False).encode()
+    js += b' ' * (-len(js) % 4)
+    bb = buf.getvalue()
+    out = os.path.join(OUT_GLB, key + '.glb')
+    with open(out, 'wb') as f:
+        f.write(struct.pack('<III', 0x46546C67, 2, 12 + 8 + len(js) + 8 + len(bb)))
+        f.write(struct.pack('<II', len(js), 0x4E4F534A)); f.write(js)
+        f.write(struct.pack('<II', len(bb), 0x004E4942)); f.write(bb)
+    return out
+
+
+def build_cutout(key, cfg):
     img = Image.open(os.path.join(HERE, cfg['src'])).convert('RGB')
     X0, Y0, X1, Y1 = cfg['crop']
     crop = np.asarray(img.crop((X0, Y0, X1, Y1)), float)
@@ -190,44 +217,9 @@ def build(key, cfg):
     fin = np.array(fin, np.float32); piv = np.zeros_like(pos)
     idx = np.array(idx, np.uint32 if len(pos) > 65535 else np.uint16)
 
-    # ---------- 3. glb ----------
-    buf = io.BytesIO(); views = []; accs = []
-    def add(arr, target=None, typ=None, ctype=5126, minmax=False):
-        while buf.tell() % 4: buf.write(b'\0')
-        off = buf.tell(); b = arr.tobytes(); buf.write(b)
-        v = {'buffer': 0, 'byteOffset': off, 'byteLength': len(b)}
-        if target: v['target'] = target
-        views.append(v)
-        if typ is None: return len(views) - 1
-        a = {'bufferView': len(views) - 1, 'componentType': ctype, 'count': int(arr.shape[0]), 'type': typ}
-        if minmax: a['min'] = arr.min(0).tolist(); a['max'] = arr.max(0).tolist()
-        accs.append(a); return len(accs) - 1
-    aF = add(fin, 34962, 'VEC3'); aP = add(piv, 34962, 'VEC3')
-    aX = add(pos, 34962, 'VEC3', minmax=True); aN = add(nor, 34962, 'VEC3'); aU = add(uv, 34962, 'VEC2')
-    aI = add(idx, 34963, 'SCALAR', 5125 if idx.dtype == np.uint32 else 5123)
-    wb = io.BytesIO(); atlas_img.save(wb, 'WEBP', quality=90, method=6)
-    vImg = add(np.frombuffer(wb.getvalue(), np.uint8))
-    while buf.tell() % 4: buf.write(b'\0')
     swim = {'snout': LEN / 2, 'length': LEN, 'lambda': 1, 'freq': 2.4, 'amp': .72, 'env': [.015, -.07, .16], 'flat': False,
             'name': cfg['name'], 'photo': [837.5, 461.54, 31660], 'crafted': True, 'maker': 'make_fish'}
-    j = {'asset': {'version': '2.0', 'generator': 'mugen-tsuri make_fish.py'},
-         'scene': 0, 'scenes': [{'nodes': [0]}],
-         'nodes': [{'mesh': 0, 'name': key, 'extras': {'swim': swim}}],
-         'meshes': [{'name': key, 'primitives': [{'attributes': {'_FIN': aF, '_PIV': aP, 'POSITION': aX, 'NORMAL': aN, 'TEXCOORD_0': aU}, 'indices': aI, 'material': 0}]}],
-         'materials': [{'name': key, 'alphaMode': 'BLEND', 'doubleSided': True, 'pbrMetallicRoughness': {'baseColorTexture': {'index': 0}, 'metallicFactor': 0, 'roughnessFactor': .4}}],
-         'textures': [{'sampler': 0, 'extensions': {'EXT_texture_webp': {'source': 0}}}],
-         'samplers': [{'magFilter': 9729, 'minFilter': 9987}],
-         'images': [{'bufferView': vImg, 'mimeType': 'image/webp', 'name': key + '_atlas'}],
-         'extensionsUsed': ['EXT_texture_webp'],
-         'accessors': accs, 'bufferViews': views, 'buffers': [{'byteLength': buf.tell()}]}
-    js = json.dumps(j, ensure_ascii=False).encode()
-    js += b' ' * (-len(js) % 4)
-    bb = buf.getvalue()
-    out = os.path.join(OUT_GLB, key + '.glb')
-    with open(out, 'wb') as f:
-        f.write(struct.pack('<III', 0x46546C67, 2, 12 + 8 + len(js) + 8 + len(bb)))
-        f.write(struct.pack('<II', len(js), 0x4E4F534A)); f.write(js)
-        f.write(struct.pack('<II', len(bb), 0x004E4942)); f.write(bb)
+    out = write_glb(key, swim, pos, nor, uv, fin, piv, idx, atlas_img)
 
     # ---------- 4. 図鑑の画像：切り抜いた絵をそのまま（ほかの魚と同じく頭を右に向け、360x240 に収める） ----------
     th = atlas_img.transpose(Image.FLIP_LEFT_RIGHT)
@@ -247,5 +239,9 @@ def build(key, cfg):
     print(key, 'verts', len(pos), 'tris', len(idx) // 3, 'plates', nplates, 'size', os.path.getsize(out))
 
 
-for key in (sys.argv[1:] or FISHES):
-    build(key, FISHES[key])
+
+
+if __name__ == '__main__':
+    from fish_model import MODELS, build_model     # キットと同じ部品の作り（fish_model.py）
+    for key in (sys.argv[1:] or list(FISHES) + list(MODELS)):
+        (build_model if key in MODELS else build_cutout)(key, MODELS.get(key) or FISHES[key])
