@@ -1,6 +1,6 @@
 # 無限釣り
 
-ボタンひとつで遊べる、一人称視点の3D釣りガチャゲーム。滝と遺跡とクリスタルに囲まれた幻想的な湖が舞台です。177種類の魚（N / R / SR / UR / LR）を釣って図鑑をうめよう。図鑑が30種になると10連釣りが解放されます。
+ボタンひとつで遊べる、一人称視点の3D釣りガチャゲーム。深い森に囲まれた透き通った秘境の湖が舞台です。桟橋・岩場・草地・大樹の下の4か所を歩いて移動して釣れます。177種類の魚（N / R / SR / UR / LR）を釣って図鑑をうめよう。図鑑が30種になると10連釣りが解放されます。
 
 ## 遊ぶ
 https://in-on.github.io/mugen-tsuri/ をスマホのブラウザで開くと遊べます（iOS 14 以降）。
@@ -11,7 +11,8 @@ https://in-on.github.io/mugen-tsuri/ をスマホのブラウザで開くと遊�
 ## 構成
 - `docs/` … 公開用（index.html / game.js / assets/scene.glb / fish / thumbs）
 - `game/` … ソース（Three.js）。`game/fishdata.js` が魚の名前とレアリティ
-- `blender/build_scene.py` … 湖・崖・滝・遺跡・松・クリスタル・浮島・桟橋・小舟・釣り竿を作る Blender スクリプト
+- `blender/build_forest.py` … 森の湖（地形・湖底・滝・広葉樹・茂み・シダ・草花・岩・桟橋・釣りスポット・釣り竿）を作る Blender スクリプト（いま使っている釣り場）
+- `blender/build_scene.py` … 以前の幻想的な湖の釣り場（今は使っていない）
 - `blender/thumbs.py` … 図鑑用の魚サムネイルを Blender で描画
 - `build/fetch-fish.mjs` … 魚モデルを `game/fish/` に取得
 - `build/build.mjs` … `game/` を1本のJSへまとめて `docs/` に出力

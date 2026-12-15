@@ -22,17 +22,22 @@ const found = () => Object.keys(save.c).length;
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.0;
+renderer.toneMappingExposure = 1.15;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0xb9dcff, .0021);
+const FOGC = 0xcfe2d0;
+scene.fog = new THREE.FogExp2(FOGC, .0105);
 const camera = new THREE.PerspectiveCamera(62, 1, .05, 30000);
-camera.position.set(0, 3.0, .4);
+// プレイヤー（rig）の子にカメラ。rig を動かすと釣り場を移動できる
+const rig = new THREE.Group(); scene.add(rig); rig.add(camera);
+const EYE = 1.6;
+camera.layers.enable(1);
+camera.position.set(0, EYE, .4);
 camera.rotation.order = 'YXZ';
-scene.add(camera);
 
-const sun = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - 42), THREE.MathUtils.degToRad(35));
+const sun = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - 47), THREE.MathUtils.degToRad(-128));
 // 幻想的な青空（グラデーションのドーム）
-const skyU = { top: { value: new THREE.Color(0x2a5fd6) }, mid: { value: new THREE.Color(0x63a2f0) }, hor: { value: new THREE.Color(0xd8efff) }, tint: { value: new THREE.Color(0x000000) }, tk: { value: 0 } };
+const skyU = { top: { value: new THREE.Color(0x5f9fd8) }, mid: { value: new THREE.Color(0xa6cfe6) }, hor: { value: new THREE.Color(0xeef2dc) }, tint: { value: new THREE.Color(0x000000) }, tk: { value: 0 } };
 const skyMat = new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyU,
   vertexShader: 'varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}',
@@ -47,20 +52,17 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(15000, 32, 16), skyMat);
 const pm = new THREE.PMREMGenerator(renderer);
 { const es = new THREE.Scene(); const s2 = sky.clone(); es.add(s2); scene.environment = pm.fromScene(es).texture; }
 scene.add(sky);
-// 月
-{
-  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
-  const g = x.createRadialGradient(128, 128, 60, 128, 128, 128); g.addColorStop(0, 'rgba(230,240,255,.5)'); g.addColorStop(1, 'rgba(230,240,255,0)');
-  x.fillStyle = g; x.fillRect(0, 0, 256, 256);
-  x.fillStyle = '#eef3ff'; x.beginPath(); x.arc(128, 128, 70, 0, 7); x.fill();
-  for (let i = 0; i < 18; i++) { x.fillStyle = `rgba(150,165,200,${rnd(.15, .35)})`; const a = rnd(0, 7), r = rnd(0, 55); x.beginPath(); x.arc(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, rnd(4, 14), 0, 7); x.fill(); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, fog: false, transparent: true, depthWrite: false, opacity: .95 }));
-  moon.position.set(3800, 4200, -9000); moon.scale.setScalar(2600); scene.add(moon);
-}
 
-scene.add(new THREE.HemisphereLight(0xe2f0ff, 0x5a7050, 1.25));
-const sunL = new THREE.DirectionalLight(0xfff4e2, 2.4); sunL.position.copy(sun).multiplyScalar(100); scene.add(sunL);
+scene.add(new THREE.HemisphereLight(0xeaf6ff, 0x6c8648, 1.7));
+const sunL = new THREE.DirectionalLight(0xfff0d0, 3.1); scene.add(sunL); scene.add(sunL.target);
+// 木の影（景色は動かないので、立ち位置が変わったときだけ影を描き直す）
+sunL.castShadow = true; sunL.shadow.mapSize.set(2048, 2048);
+{ const c = sunL.shadow.camera; c.left = c.bottom = -46; c.right = c.top = 46; c.near = 1; c.far = 300; }
+sunL.shadow.bias = -.0005; sunL.shadow.normalBias = .05;
+function aimSun() {
+  sunL.target.position.copy(rig.position); sunL.position.copy(rig.position).addScaledVector(sun, 140);
+  sunL.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true;
+}
 
 // procedural tileable water normals
 function waterNormals() {
@@ -85,14 +87,18 @@ function waterNormals() {
 }
 const water = new Water(new THREE.PlaneGeometry(30000, 30000), {
   textureWidth: 512, textureHeight: 512, waterNormals: waterNormals(), sunDirection: sun.clone(),
-  sunColor: 0x8fd0f0, waterColor: 0x0b92c4, distortionScale: 1.6, fog: true, alpha: 1,
+  sunColor: 0xfff2d6, waterColor: 0x0fa6a2, distortionScale: 1.1, fog: true, alpha: 1,
 });
 water.rotation.x = -Math.PI / 2;
 // 透き通った青緑の湖に見えるよう、反射を弱めて水の色を出す
 water.material.fragmentShader = water.material.fragmentShader
-  .replace('vec3 scatter = max( 0.0, dot( surfaceNormal, eyeDirection ) ) * waterColor;', 'vec3 scatter = ( 0.6 + 0.5 * max( 0.0, dot( surfaceNormal, eyeDirection ) ) ) * waterColor;')
-  .replace('float reflectance = rf0 + ( 1.0 - rf0 ) * pow( ( 1.0 - theta ), 5.0 );', 'float reflectance = ( rf0 + ( 1.0 - rf0 ) * pow( ( 1.0 - theta ), 5.0 ) ) * 0.55;');
-water.material.uniforms.size.value = 2.2;
+  .replace('vec3 scatter = max( 0.0, dot( surfaceNormal, eyeDirection ) ) * waterColor;', 'vec3 scatter = ( 0.45 + 0.35 * max( 0.0, dot( surfaceNormal, eyeDirection ) ) ) * waterColor;')
+  .replace('float rf0 = 0.3;', 'float rf0 = 0.12;')
+  .replace('float reflectance = rf0 + ( 1.0 - rf0 ) * pow( ( 1.0 - theta ), 5.0 );', 'float reflectance = ( rf0 + ( 1.0 - rf0 ) * pow( ( 1.0 - theta ), 4.0 ) ) * 0.85;')
+  // 透き通った水：正面は湖底が見え、斜めになるほど森が映る
+  .replace('gl_FragColor = vec4( outgoingLight, alpha );', 'gl_FragColor = vec4( outgoingLight, clamp( alpha * ( 0.3 + reflectance * 1.15 ) + length( specularLight ) * 0.3, 0.0, 1.0 ) );');
+water.material.transparent = true;
+water.material.uniforms.size.value = 1.4;
 scene.add(water);
 
 // clouds
@@ -126,7 +132,7 @@ const gulls = [];
 {
   const wm = new THREE.MeshStandardMaterial({ color: 0xdfe6f0, roughness: .8, side: THREE.DoubleSide });
   const tipM = new THREE.MeshStandardMaterial({ color: 0x3a3e44, roughness: .8, side: THREE.DoubleSide });
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 0; i++) {
     const g = new THREE.Group();
     const body = new THREE.Mesh(new THREE.SphereGeometry(.12, 8, 6), wm); body.scale.set(1, .8, 2.6); g.add(body);
     const wings = [];
@@ -190,12 +196,54 @@ const FALL = new THREE.MeshBasicMaterial({ map: fallTex(), transparent: true, op
 // 湖の上をただよう光の粒
 const MN = 220, mPos = new Float32Array(MN * 3), mCol = new Float32Array(MN * 3), mSeed = [];
 for (let i = 0; i < MN; i++) {
-  mPos[i * 3] = rnd(-45, 45); mPos[i * 3 + 1] = rnd(.5, 9); mPos[i * 3 + 2] = rnd(-70, -4);
-  const c = new THREE.Color().setHSL(Math.random() < .7 ? rnd(.55, .66) : rnd(.1, .15), .9, .75); mCol.set([c.r, c.g, c.b], i * 3); mSeed.push(rnd(0, 6.28));
+  mPos[i * 3] = rnd(-34, 34); mPos[i * 3 + 1] = rnd(.3, 7); mPos[i * 3 + 2] = rnd(-44, 10);
+  const c = new THREE.Color().setHSL(Math.random() < .75 ? rnd(.11, .17) : rnd(.22, .3), .75, .8); mCol.set([c.r, c.g, c.b], i * 3); mSeed.push(rnd(0, 6.28));
 }
 const mGeo = new THREE.BufferGeometry(); mGeo.setAttribute('position', new THREE.BufferAttribute(mPos, 3)); mGeo.setAttribute('color', new THREE.BufferAttribute(mCol, 3));
-const motes = new THREE.Points(mGeo, new THREE.PointsMaterial({ size: .35, map: radialTex0(), vertexColors: true, transparent: true, opacity: .85, depthWrite: false, blending: THREE.AdditiveBlending }));
+const motes = new THREE.Points(mGeo, new THREE.PointsMaterial({ size: .2, map: radialTex0(), vertexColors: true, transparent: true, opacity: .85, depthWrite: false, blending: THREE.AdditiveBlending }));
 scene.add(motes);
+// 木漏れ日：太陽の方向にのびる、やわらかい光の柱
+const beamMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, uniforms: { t: { value: 0 } },
+  vertexShader: 'varying vec2 vUv;varying float vF;void main(){vUv=uv;vec3 n=normalize(normalMatrix*normal);vec4 mv=modelViewMatrix*vec4(position,1.);vF=abs(dot(n,normalize(-mv.xyz)));gl_Position=projectionMatrix*mv;}',
+  fragmentShader: 'uniform float t;varying vec2 vUv;varying float vF;void main(){float s=pow(vF,3.)*smoothstep(0.,.12,vUv.y)*smoothstep(1.,.45,vUv.y);s*=.7+.3*sin(t*.5+vUv.y*9.);gl_FragColor=vec4(vec3(1.,.94,.74)*s*.15,1.);}',
+});
+for (let i = 0; i < 8; i++) {
+  const r = rnd(.9, 2.2), L = 80;
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.5, L, 18, 1, true), beamMat);
+  m.position.set(rnd(-30, 30), 0, rnd(-42, 6)).addScaledVector(sun, L / 2 - 6);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), sun);
+  m.layers.set(1); scene.add(m);   // 水面の映り込みには入れない
+}
+// 風でゆれる草木（頂点シェーダーに少しだけゆれを足す）
+const windU = { value: 0 };
+function addWind(m, amp, leafy = false) {
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uTime = windU;
+    if (leafy) {
+      sh.vertexShader = 'varying vec3 vWP;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+        #ifdef USE_INSTANCING
+          vWP = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz;
+        #else
+          vWP = (modelMatrix * vec4(transformed, 1.)).xyz;
+        #endif`);
+      sh.fragmentShader = 'varying vec3 vWP;\nfloat h3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}\nfloat n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}\n'
+        + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        float lf = n3(vWP * 4.5) * .6 + n3(vWP * 11.) * .4;
+        diffuseColor.rgb *= .72 + .55 * lf;`);
+    }
+    sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        vec3 ip = instanceMatrix[3].xyz;
+      #else
+        vec3 ip = vec3(0.);
+      #endif
+      float hh = max(position.y, 0.); hh *= hh;
+      transformed.x += sin(uTime * 1.3 + ip.x * .31 + ip.z * .23) * ${amp} * hh;
+      transformed.z += cos(uTime * 1.05 + ip.x * .17) * ${amp * .6} * hh;`);
+  };
+  m.customProgramCacheKey = () => 'wind' + amp + leafy;
+}
 function radialTex0() {
   const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
   g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.3, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
@@ -212,6 +260,67 @@ let crystBoost = 0;
 let rodTip = null, lamp = null, lampGlow = null, lampLight = null;
 const falls = [], crystGlows = [], floaters = [], fallMists = [];
 let crystalMat = null;
+// ---------------- 釣りスポット（湖のまわりを歩いて移動） ----------------
+const SPOTS = [], SPOT_NAMES = ['桟橋の先', '西の岩場', '東の草地', '北の大樹の下'], groundMeshes = [];
+let spotI = 0, bobY = 0;
+const SP = () => SPOTS[spotI];
+const spotYaw = s => Math.atan2(-(s.look.x - s.pos.x), -(s.look.z - s.pos.z));
+const W = (x, z) => rig.localToWorld(new THREE.Vector3(x, 0, z)).setY(0);   // 立ち位置から見た前後左右 → 水面上の点
+function setSpot(i) {
+  spotI = i; const s = SPOTS[i];
+  rig.position.copy(s.pos); rig.rotation.set(0, spotYaw(s), 0); rig.updateMatrixWorld(true);
+  aimSun(); $('mv').textContent = '📍 ' + SPOT_NAMES[i];
+}
+// 湖のまわりの小道（Blender で作った湖の形と同じ式）
+const wob = a => 1 + .07 * Math.sin(3 * a + .5) + .05 * Math.sin(5 * a + 2) + .03 * Math.sin(9 * a);
+const ringAng = p => Math.atan2((-p.z - 17) / 23, p.x / 27);
+const ringPt = a => { const k = 1.16 * wob(a); return new THREE.Vector3(27 * k * Math.cos(a), 0, -(17 + 23 * k * Math.sin(a))); };
+const PIER_IN = new THREE.Vector3(0, 0, 10.2);
+const ray = new THREE.Raycaster();
+function groundY(p) {
+  ray.set(new THREE.Vector3(p.x, 60, p.z), new THREE.Vector3(0, -1, 0));
+  const h = ray.intersectObjects(groundMeshes, true)[0]; return h ? Math.max(h.point.y, 0) : 0;
+}
+let walking = false;
+async function walkTo(j) {
+  if (busy || walking || !SPOTS[j]) return;
+  walking = busy = true; showCtl(false); clearMsg(); SFX.click();
+  const A = SPOTS[spotI], B = SPOTS[j];
+  const pts = [A.pos.clone()];
+  if (spotI === 0) pts.push(PIER_IN.clone());
+  const a0 = ringAng(spotI === 0 ? PIER_IN : A.pos), a1 = ringAng(j === 0 ? PIER_IN : B.pos);
+  let d = a1 - a0; d = Math.atan2(Math.sin(d), Math.cos(d));
+  const n = Math.max(2, Math.ceil(Math.abs(d) / .07));
+  for (let k = 0; k <= n; k++) pts.push(ringPt(a0 + d * k / n));
+  if (j === 0) pts.push(PIER_IN.clone());
+  pts.push(B.pos.clone());
+  for (let k = 1; k < pts.length - 1; k++) pts[k].y = groundY(pts[k]);
+  const acc = [0]; for (let k = 1; k < pts.length; k++) acc.push(acc[k - 1] + pts[k].distanceTo(pts[k - 1]));
+  const len = acc[acc.length - 1], dur = THREE.MathUtils.clamp(len / 10, 2.2, 7);
+  const y0 = rig.rotation.y, yB = spotYaw(B);
+  yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw)); yawT = 0; pitchT = -.08;
+  const pos = new THREE.Vector3(); let ry = y0, lastSh = 0;
+  msg(SPOT_NAMES[j] + 'へ移動中…', '#fff', true, 0);
+  await tween(dur, (k, raw) => {
+    const dist = eio(k) * len; let i = 1; while (i < acc.length - 1 && acc[i] < dist) i++;
+    const t = (dist - acc[i - 1]) / Math.max(1e-4, acc[i] - acc[i - 1]);
+    pos.lerpVectors(pts[i - 1], pts[i], t); rig.position.copy(pos);
+    const dir = pts[i].clone().sub(pts[i - 1]);
+    let want = dir.lengthSq() > 1e-4 ? Math.atan2(-dir.x, -dir.z) : ry;
+    const endK = THREE.MathUtils.smoothstep(k, .82, 1);
+    let dw = want - ry; dw = Math.atan2(Math.sin(dw), Math.cos(dw)); ry += dw * .12;
+    let de = yB - ry; de = Math.atan2(Math.sin(de), Math.cos(de));
+    rig.rotation.y = ry + de * endK;
+    bobY = Math.sin(dist * 2.4) * .045 * (1 - endK);
+    if (raw * dur - lastSh > .5) { lastSh = raw * dur; aimSun(); }
+  });
+  bobY = 0; clearMsg(); setSpot(j);
+  walking = busy = false; showCtl(true);
+}
+async function faceFront() {
+  yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw)); yawT = 0; pitchT = -.13;
+  if (Math.abs(yaw) > .08) await tween(.45, () => { });
+}
 const loaded = new Promise((res, rej) => {
   const onLoad = g => {
     const root = g.scene;
@@ -225,7 +334,16 @@ const loaded = new Promise((res, rej) => {
         m.color.setHSL(.07, rnd(.12, .25), n === 'WoodDark' ? rnd(.32, .4) : rnd(.62, .74));
         o.material = m;
       }
-      if (n === 'Terrain') { const ga = o.geometry.attributes; if (ga.color_1) o.geometry.setAttribute('color', ga.color_1); o.material.vertexColors = true; o.material.roughness = 1; o.material.metalness = 0; o.material.flatShading = o.name !== 'Terrain'; o.material.needsUpdate = true; }
+      const ga = o.geometry.attributes; if (ga.color_1) o.geometry.setAttribute('color', ga.color_1);
+      if (['Terrain', 'Veg', 'VegDS', 'Rock'].includes(n) && !o.material.userData.done) {
+        const m = o.material; m.userData.done = true;
+        m.vertexColors = true; m.roughness = 1; m.metalness = 0; m.flatShading = false;
+        if (n === 'VegDS') { m.side = THREE.DoubleSide; addWind(m, .09); }
+        if (n === 'Veg') addWind(m, .00035, true);
+        m.needsUpdate = true;
+      }
+      o.receiveShadow = true; o.castShadow = !['Terrain', 'VegDS', 'Waterfall'].includes(n);
+      if (/^(Grass|Ferns|Flowers|Lilies)/.test(o.name)) o.layers.set(1);   // 小さな草花は水面に映さない（軽くするため）
       if (n === 'LampGlass') { o.material.emissive = new THREE.Color(0xffb85a); o.material.emissiveIntensity = 3; lamp = o.material; }
       if (n === 'Crystal') {
         o.material = crystalMat = new THREE.MeshStandardMaterial({ color: 0x5f7dff, emissive: 0x4a2fd8, emissiveIntensity: .8, roughness: .1, metalness: .3, transparent: true, opacity: .88, flatShading: true });
@@ -236,13 +354,16 @@ const loaded = new Promise((res, rej) => {
     const wp = o => o.getWorldPosition(new THREE.Vector3());
     root.traverse(o => {
       if (o.name.startsWith('CGlow')) {
-        const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0x7d95ff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: .7 }));
+        const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0x9d86ff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: .6 }));
         const k = (o.userData && o.userData.s) || 1; s.position.copy(wp(o)); s.scale.setScalar(5 * k); s.userData.base = 5 * k; scene.add(s); crystGlows.push(s);
       }
-      if (o.name.startsWith('FallBase')) {
+      if (/^Spot\d$/.test(o.name)) { const i = +o.name[4]; SPOTS[i] = Object.assign(SPOTS[i] || {}, { pos: wp(o), dmax: o.userData.dmax || 30 }); }
+      if (/^Look\d$/.test(o.name)) { const i = +o.name[4]; SPOTS[i] = Object.assign(SPOTS[i] || {}, { look: wp(o) }); }
+      if (o.name.startsWith('FallBase') && !o.name.endsWith('2')) {
+        const big = o.name.endsWith('0');
         for (let i = 0; i < 3; i++) {
           const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xeef8ff, transparent: true, depthWrite: false, opacity: .55 }));
-          s.position.copy(wp(o)).add(new THREE.Vector3(rnd(-3, 3), rnd(0, 2), rnd(-2, 2))); s.scale.setScalar(rnd(9, 14)); s.userData.ph = rnd(0, 6); scene.add(s); fallMists.push(s);
+          s.position.copy(wp(o)).add(new THREE.Vector3(rnd(-1.5, 1.5), rnd(0, 1.2), rnd(-1, 1))); s.scale.setScalar(big ? rnd(5, 8) : rnd(2.5, 4)); s.userData.ph = rnd(0, 6); scene.add(s); fallMists.push(s);
         }
       }
       if (o.name.startsWith('Floater')) floaters.push({ o, y: o.position.y, ph: rnd(0, 6) });
@@ -257,6 +378,8 @@ const loaded = new Promise((res, rej) => {
     rodTip = root.getObjectByName('RodTip');
     rodPivot.add(rod); rod.position.set(0, 0, 0);
     scene.add(root);
+    for (const nm of ['Terrain', 'Pier', 'SpotRock']) { const g = root.getObjectByName(nm); if (g) groundMeshes.push(g); }
+    setSpot(0);
     res();
   };
   // Blender で書き出した GLB を読み込む（進み具合を表示）
@@ -363,7 +486,7 @@ function rays(p, col, size = 30, dur = 1.6) {
 async function lightning(col, n = 3) {
   for (let i = 0; i < n; i++) { flash(i % 2 ? '#fff' : col, rnd(.35, .7), .18); SFX.thunder(.6); shake = Math.max(shake, 1); await wait(rnd(.12, .3)); }
 }
-const yawTo = p => Math.atan2(-p.x, -p.z);
+const yawTo = p => { const l = rig.worldToLocal(p.clone()); return Math.atan2(-l.x, -l.z); };
 // レア度が高いときの「前ぶれ」演出：鼓動・ズーム・空の色・水面のざわめき
 async function omen(b, r) {
   const ri = RANKS.indexOf(r), col = colOf(r), dur = 1.5 + (ri - 2) * .8;
@@ -408,8 +531,9 @@ let camLean = 0, camTilt = 0, fovMul = 1, timeScale = 1, skyTint = 0, baseFov = 
   const down = e => { const p = pt(e); drag = { x: p.clientX, y: p.clientY, yaw: yawT, pitch: pitchT }; };
   const move = ev => {
     if (!drag) return; const e = pt(ev);
-    yawT = THREE.MathUtils.clamp(drag.yaw + (e.clientX - drag.x) * .004, -1.2, 1.2);
-    pitchT = THREE.MathUtils.clamp(drag.pitch + (e.clientY - drag.y) * .003, -.6, .35);
+    // 待っているあいだは360°見回せる。釣りの最中は前方だけ
+    yawT = busy ? THREE.MathUtils.clamp(drag.yaw + (e.clientX - drag.x) * .004, -1.2, 1.2) : drag.yaw + (e.clientX - drag.x) * .004;
+    pitchT = THREE.MathUtils.clamp(drag.pitch + (e.clientY - drag.y) * .003, -.6, .75);
   };
   const up = () => drag = null;
   $('c').addEventListener('touchstart', down, { passive: true }); $('c').addEventListener('mousedown', down);
@@ -436,10 +560,11 @@ function loop() {
   yaw += (yawT - yaw) * .12; pitch += (pitchT - pitch) * .12;
   shake *= .9;
   const fv = baseFov * fovMul; if (Math.abs(camera.fov - fv) > .01) { camera.fov = fv; camera.updateProjectionMatrix(); }
-  skyU.tk.value = skyTint; scene.fog.color.setHex(0xb9dcff).lerp(skyU.tint.value, skyTint * .6);
+  skyU.tk.value = skyTint; scene.fog.color.setHex(FOGC).lerp(skyU.tint.value, skyTint * .6);
   camera.position.z = .4 - camLean;
   camera.rotation.set(pitch + camTilt + Math.sin(T * .7) * .006 + rnd(-1, 1) * shake * .02, yaw + Math.sin(T * .5) * .008 + rnd(-1, 1) * shake * .02, Math.sin(T * .6) * .004);
-  camera.position.y = 3.0 + Math.sin(T * .8) * .012;
+  camera.position.y = EYE + bobY + Math.sin(T * .8) * .012;
+  beamMat.uniforms.t.value = T; windU.value = T;
   for (const c of clouds) c.position.x += dt * 4;
   for (const b of gulls) {
     const a = b.ph + T * b.sp;
@@ -525,7 +650,7 @@ function updateHUD() {
   else { b.classList.add('lock'); $('b10s').textContent = `解放まであと${UNLOCK - n}種`; }
 }
 let busy = false;
-const showCtl = v => $('ctl').classList.toggle('off', !v);
+const showCtl = v => { $('ctl').classList.toggle('off', !v); $('mv').style.opacity = v ? 1 : .35; };
 
 // ---------------- fishing sequences ----------------
 async function cast(bs, targets) {
@@ -593,7 +718,7 @@ async function reelAndJump(b, f, first, many = false) {
   const fmP = buildFish(f);
   const long = ri >= 3 ? 1.2 : 0;
   b.taut = 1;
-  const p0 = b.pos.clone(), p1 = new THREE.Vector3(p0.x * .45, 0, Math.max(p0.z * .45, -12));
+  const p0 = b.pos.clone(), l0 = rig.worldToLocal(p0.clone()), p1 = W(l0.x * .45, Math.max(l0.z * .45, -12));
   const fi = RANKS.indexOf(first);
   if (fi >= 2 || (many && ri >= 2)) {
     pillar.visible = true; pillarMat.uniforms.col.value.copy(colOf(first)); pillarMat.uniforms.rb.value = 0;
@@ -635,7 +760,8 @@ async function reelAndJump(b, f, first, many = false) {
   const fm = await fmP; fm.rotation.y = -Math.PI / 2; jumpFish.add(fm);
   const size = ri >= 3 ? 3 : ri === 2 ? 1.6 : 1;
   jumpFish.scale.setScalar(size); scene.add(jumpFish);
-  const a = b.pos.clone().setY(-.6), top = new THREE.Vector3(b.pos.x * .6, 3.2 + size * .7, b.pos.z * .75), end = new THREE.Vector3(0, 3.1, -1.2);
+  const lb = rig.worldToLocal(b.pos.clone());
+  const a = b.pos.clone().setY(-.6), top = W(lb.x * .6, lb.z * .75).setY(rig.position.y + 1.8 + size * .7), end = rig.localToWorld(new THREE.Vector3(0, EYE + .1, -1.2));
   SFX.splash(1.2 + ri * .25); spray(b.pos, 90 + ri * 40, colOf(r), 2.5 + ri * .5, 7 + ri * 2); spray(b.pos, 60 + ri * 40, new THREE.Color(1, 1, 1), 2, 6 + ri * 2); ripple(b.pos, 2 + ri);
   if (ri >= 2) { SFX.boom(.5 + ri * .2); shockwave(b.pos, colOf(r), 20 + ri * 10); rays(b.pos, colOf(r), 30 + ri * 15, 2); }
   if (ri >= 3) { spray(b.pos, 160, new THREE.Color(1, 1, 1), 1.2, 16); }
@@ -671,7 +797,8 @@ async function fishOnce() {
   const f = rollFish(FORCE), r = f.r, first = hintFor(r);
   loadFish(f);
   const b = bobbers[0];
-  await cast([b], [new THREE.Vector3(rnd(-2.2, 2.5), 0, rnd(-29, -22))]);
+  await faceFront();
+  await cast([b], [W(rnd(-2.2, 2.5), -rnd(SP().dmax * .65, SP().dmax * .85))]);
   msg('アタリを待っています…', '#fff', true, 0);
   await wait(rnd(1.2, 2.2));
   if (RANKS.indexOf(first) >= 1) { glowTo(b, colOf(first), .9); SFX.newbie(); }
@@ -698,7 +825,8 @@ async function fishTen() {
   const list = Array.from({ length: 9 }, () => rollFish());
   list.push(list.some(f => RANKS.indexOf(f.r) >= 2) ? rollFish() : rollFish('SR'));
   list.forEach(f => loadFish(f));
-  const tg = list.map((_, i) => new THREE.Vector3(-6.5 + i * 1.45 + rnd(-.4, .4), 0, rnd(-32, -17)));
+  await faceFront();
+  const tg = list.map((_, i) => W(-6.5 + i * 1.45 + rnd(-.4, .4), -rnd(SP().dmax * .5, SP().dmax * .94)));
   await cast(bobbers, tg);
   msg('10本の仕掛けを投げた！', '#fff', true, 0);
   await wait(rnd(1.2, 1.8));
@@ -717,7 +845,7 @@ async function fishTen() {
   await wait(.8);
   // reel everything in; the best one jumps
   const bi = list.indexOf(best), bb = bobbers[bi];
-  for (const b of bobbers) if (b !== bb) { b.taut = 1; tween(1.2, k => { b.pos.z += .25; b.pos.y = -.2; }).then(() => { b.g.visible = false; b.state = 'off'; }); }
+  for (const b of bobbers) if (b !== bb) { b.taut = 1; const dv = rig.position.clone().sub(b.pos).setY(0).normalize().multiplyScalar(.25); tween(1.2, k => { b.pos.add(dv); b.pos.y = -.2; }).then(() => { b.g.visible = false; b.state = 'off'; }); }
   await reelAndJump(bb, best, hintFor(best.r), true);
   calmDown(); edge('#fff', false);
   const flags = list.map(f => record(f)); // NEW only on the first copy in this batch
@@ -861,6 +989,7 @@ $('dxClose').onclick = () => { SFX.click(); $('dx').classList.remove('on'); };
 // ---------------- buttons ----------------
 $('b1').onclick = () => { SFX.click(); fishOnce(); };
 $('b10').onclick = () => fishTen();
+$('mv').onclick = () => { if (SPOTS.length) walkTo((spotI + 1) % SPOTS.length); };
 $('snd').onclick = () => { setSound(!soundOn()); $('snd').textContent = soundOn() ? '音 ON' : '音 OFF'; };
 $('go').onclick = () => {
   initAudio();
@@ -872,3 +1001,5 @@ resize(); updateHUD();
 renderer.setAnimationLoop(loop);
 loaded.then(() => { $('load').style.display = 'none'; $('go').style.display = ''; })
   .catch(e => { $('load').textContent = '読み込みに失敗しました: ' + e.message; });
+// 確認用（?debug のときだけ中身を見られるようにする）
+if (/[?&]debug/.test(location.search)) window.__g = { THREE, scene, camera, rig, clock, step: n => { const g = clock.getDelta; clock.getDelta = () => .05; for (let i = 0; i < n; i++) loop(); clock.getDelta = g; }, renderer, beamMat, water, setSpot, walkTo, SPOTS, sunL, aimSun };
