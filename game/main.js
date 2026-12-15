@@ -961,7 +961,11 @@ function results(list, flags) {
       const c = e.target.closest('.cx'); if (!c || !c.classList.contains('open')) return;
       const i = +c.dataset.i; await reveal(list[i], flags[i], true);
     };
-    $('rsOk').onclick = () => { SFX.click(); $('rs').classList.remove('on'); res(); };
+    // カード以外の空いているところを押すと戻る（全部めくれた後）
+    $('rs').onclick = e => {
+      if (e.target.closest('.cx') || $('rsOk').style.visibility !== 'visible') return;
+      $('rs').onclick = null; SFX.click(); $('rs').classList.remove('on'); res();
+    };
   });
 }
 

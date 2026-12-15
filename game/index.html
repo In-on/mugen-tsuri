@@ -72,7 +72,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #rs{background:#061420f2;gap:14px;justify-content:flex-start;overflow-y:auto;-webkit-overflow-scrolling:touch}
 /* 画面の高さに収まる大きさにする（収まらないときはスクロール。上下は auto で中央寄せ） */
 #rs h2{margin-top:auto}
-#rsOk{margin-bottom:auto;flex-shrink:0}
+#rsOk{margin:0 0 auto;flex-shrink:0;font-size:14px;font-weight:700;color:#fffc;min-height:24px}
 #rs .grid{flex-shrink:0;max-width:calc((var(--vh,1vh) * 100 - 200px) / .6)}
 @media(max-width:520px){#rs .grid{max-width:calc((var(--vh,1vh) * 100 - 200px) / 1.85)}}
 #rs h2,#dx h2{font-family:"Dela Gothic One";font-size:28px;margin:0}
@@ -142,7 +142,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 <div id="rs" class="ov">
   <h2>10連釣り 結果</h2>
   <div class="grid" id="rgrid"></div>
-  <button class="btn" id="rsOk">OK</button>
+  <p id="rsOk">まわりをタップして戻る</p>
 </div>
 
 <div id="dx" class="ov">
