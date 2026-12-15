@@ -150,7 +150,7 @@ def H(x, y):
     s = lake_s(x, y)
     hin = -.3 - 2.9 * sm(0, .6, -s) + .35 * fbm(x * .12, y * .12, 2)
     hout = .32 + 1.1 * sm(0, .3, s) + 2.6 * fbm(x * .035 + 3, y * .035, 4) * sm(.05, .7, s) + 10 * sm(.6, 3.4, s) ** 1.4
-    h = hin + (hout - hin) * sm(-.035, .03, s)
+    h = hin + (hout - hin) * sm(-.02, .02, s)
     # 奥の崖（主の滝が落ちる）
     cl = sm(38.5, 42.0, y) * sm(24, 11, abs(x - FALL_X))
     h += 6.8 * cl
@@ -164,7 +164,7 @@ def H(x, y):
     return h
 
 # 地形メッシュ（中心が細かく、外側ほど粗いグリッド）
-NG = 190
+NG = 150
 def gx(u):
     t = 2 * u - 1; return 165 * (.33 * t + .67 * t ** 3)
 def gy(u):
@@ -473,24 +473,24 @@ def put_tree(x, y, s, far=False):
 random.seed(21)
 scatter(70, .2, .5, lambda x, y, s: put_tree(x, y, 1.0), spot_r=5)
 scatter(70, .5, .9, lambda x, y, s: put_tree(x, y, 1.05), spot_r=5)
-scatter(110, .9, 1.6, lambda x, y, s: put_tree(x, y, 1.1, True), spot_r=5)
-scatter(260, 1.6, 4.2, lambda x, y, s: put_tree(x, y, 1.35, True), spot_r=5, tries=10)
+scatter(90, .9, 1.6, lambda x, y, s: put_tree(x, y, 1.15, True), spot_r=5)
+scatter(150, 1.6, 4.2, lambda x, y, s: put_tree(x, y, 1.55, True), spot_r=5, tries=10)
 # 湖の上に枝がかかる大木（景色の額縁）
 for th, sc in [(150, 1.35), (30, 1.3), (95, 1.2), (215, 1.3), (-35, 1.25), (120, 1.3), (60, 1.25)]:
     p, d = shore(math.radians(th), 5.5)
     if clear_of_spots(p.x, p.y, 4) and not blocked(p.x, p.y, False):
         place(TREES[5], p.x, p.y, H(p.x, p.y) - .1, random.uniform(0, 6.28), sc, "Trees")
 # 茂み・シダ・草・花
-scatter(330, .05, 1.6, lambda x, y, s: place(random.choice(BUSHES), x, y, H(x, y) - .15, random.uniform(0, 6.28), random.uniform(.8, 1.4), "Bushes"), spot_r=3.5)
-scatter(520, .03, 1.3, lambda x, y, s: place(random.choice(FERNS), x, y, H(x, y) - .05, random.uniform(0, 6.28), random.uniform(.8, 1.3), "Ferns"), spot_r=2.5)
-scatter(900, .0, 1.0, lambda x, y, s: place(random.choice(GRASSES), x, y, H(x, y) - .03, random.uniform(0, 6.28), random.uniform(.8, 1.3), "Grass"), big=False, spot_r=1.2)
-scatter(180, .02, .55, lambda x, y, s: place(random.choice(LUPINES), x, y, H(x, y) - .03, random.uniform(0, 6.28), random.uniform(.8, 1.2), "Flowers"), spot_r=2.0)
-scatter(140, .02, .7, lambda x, y, s: place(DAISIES[0], x, y, H(x, y) - .02, random.uniform(0, 6.28), random.uniform(.9, 1.4), "Flowers"), big=False, spot_r=1.5)
-scatter(150, -.05, .015, lambda x, y, s: place(random.choice(REEDS), x, y, max(H(x, y), -.6) - .05, random.uniform(0, 6.28), random.uniform(.8, 1.2), "Reeds"), spot_r=3.0)
+scatter(230, .05, 1.2, lambda x, y, s: place(random.choice(BUSHES), x, y, H(x, y) - .15, random.uniform(0, 6.28), random.uniform(.8, 1.4), "Bushes"), spot_r=3.5)
+scatter(340, .03, .9, lambda x, y, s: place(random.choice(FERNS), x, y, H(x, y) - .05, random.uniform(0, 6.28), random.uniform(.8, 1.3), "Ferns"), spot_r=2.5)
+scatter(560, .0, .6, lambda x, y, s: place(random.choice(GRASSES), x, y, H(x, y) - .03, random.uniform(0, 6.28), random.uniform(.8, 1.3), "Grass"), big=False, spot_r=1.2)
+scatter(130, .02, .55, lambda x, y, s: place(random.choice(LUPINES), x, y, H(x, y) - .03, random.uniform(0, 6.28), random.uniform(.8, 1.2), "Flowers"), spot_r=2.0)
+scatter(100, .02, .6, lambda x, y, s: place(DAISIES[0], x, y, H(x, y) - .02, random.uniform(0, 6.28), random.uniform(.9, 1.4), "Flowers"), big=False, spot_r=1.5)
+scatter(110, -.05, .015, lambda x, y, s: place(random.choice(REEDS), x, y, max(H(x, y), -.6) - .05, random.uniform(0, 6.28), random.uniform(.8, 1.2), "Reeds"), spot_r=3.0)
 # 岩：水辺・森の中・湖底
 scatter(130, -.06, .12, lambda x, y, s: place(random.choice(ROCKS), x, y, H(x, y) - .25, random.uniform(0, 6.28), random.uniform(.5, 1.6), "Rocks"), spot_r=5.5)
-scatter(90, .15, 1.8, lambda x, y, s: place(random.choice(ROCKS), x, y, H(x, y) - .3, random.uniform(0, 6.28), random.uniform(.6, 2.2), "Rocks"), spot_r=4)
-scatter(220, -.5, -.06, lambda x, y, s: place(random.choice(ROCKS), x, y, H(x, y) - .12, random.uniform(0, 6.28), random.uniform(.25, .8), "Rocks"), big=False, spot_r=0)
+scatter(60, .15, 1.5, lambda x, y, s: place(random.choice(ROCKS), x, y, H(x, y) - .3, random.uniform(0, 6.28), random.uniform(.6, 2.2), "Rocks"), spot_r=4)
+scatter(110, -.5, -.06, lambda x, y, s: place(random.choice(ROCKS), x, y, H(x, y) - .12, random.uniform(0, 6.28), random.uniform(.25, .8), "Rocks"), big=False, spot_r=0)
 # 睡蓮（浅いところに少し）
 scatter(26, -.2, -.06, lambda x, y, s: (math.hypot(x, y - 14) > 9) and place(random.choice(LILIES), x, y, .03, random.uniform(0, 6.28), random.uniform(.8, 1.3), "Lilies") or False, big=False, spot_r=6)
 # 滝のまわりの大きな苔岩

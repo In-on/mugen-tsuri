@@ -20,14 +20,17 @@ const found = () => Object.keys(save.c).length;
 
 // ---------------- renderer / scene ----------------
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+// 解像度は控えめに。重い端末では自動でさらに下げる
+const PR_MAX = Math.min(devicePixelRatio, 1.4);
+let prK = PR_MAX;
+renderer.setPixelRatio(prK);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
 const scene = new THREE.Scene();
 const FOGC = 0xcfe2d0;
 scene.fog = new THREE.FogExp2(FOGC, .0105);
-const camera = new THREE.PerspectiveCamera(62, 1, .05, 30000);
+const camera = new THREE.PerspectiveCamera(62, 1, .08, 3200);
 // プレイヤー（rig）の子にカメラ。rig を動かすと釣り場を移動できる
 const rig = new THREE.Group(); scene.add(rig); rig.add(camera);
 const EYE = 1.6;
@@ -48,7 +51,7 @@ const skyMat = new THREE.ShaderMaterial({
   #include <colorspace_fragment>
   }`,
 });
-const sky = new THREE.Mesh(new THREE.SphereGeometry(15000, 32, 16), skyMat);
+const sky = new THREE.Mesh(new THREE.SphereGeometry(2800, 32, 16), skyMat);
 const pm = new THREE.PMREMGenerator(renderer);
 { const es = new THREE.Scene(); const s2 = sky.clone(); es.add(s2); scene.environment = pm.fromScene(es).texture; }
 scene.add(sky);
@@ -56,7 +59,7 @@ scene.add(sky);
 scene.add(new THREE.HemisphereLight(0xeaf6ff, 0x6c8648, 1.7));
 const sunL = new THREE.DirectionalLight(0xfff0d0, 3.1); scene.add(sunL); scene.add(sunL.target);
 // 木の影（景色は動かないので、立ち位置が変わったときだけ影を描き直す）
-sunL.castShadow = true; sunL.shadow.mapSize.set(2048, 2048);
+sunL.castShadow = true; sunL.shadow.mapSize.set(1536, 1536);
 { const c = sunL.shadow.camera; c.left = c.bottom = -46; c.right = c.top = 46; c.near = 1; c.far = 300; }
 sunL.shadow.bias = -.0005; sunL.shadow.normalBias = .05;
 function aimSun() {
@@ -85,7 +88,7 @@ function waterNormals() {
   ctx.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
-const water = new Water(new THREE.PlaneGeometry(30000, 30000), {
+const water = new Water(new THREE.PlaneGeometry(6000, 6000), {
   textureWidth: 512, textureHeight: 512, waterNormals: waterNormals(), sunDirection: sun.clone(),
   sunColor: 0xfff2d6, waterColor: 0x0fa6a2, distortionScale: 1.1, fog: true, alpha: 1,
 });
@@ -120,9 +123,9 @@ const clouds = [];
   for (let i = 0; i < 30; i++) {
     const m = new THREE.SpriteMaterial({ map: texs[i % 3], transparent: true, opacity: rnd(.7, .95), fog: false, depthWrite: false, color: new THREE.Color(1.5, 1.5, 1.55).multiplyScalar(rnd(.9, 1.05)) });
     const s = new THREE.Sprite(m);
-    const a = rnd(-Math.PI * .9, Math.PI * .9), r = rnd(4000, 9000);
-    s.position.set(Math.sin(a) * r, rnd(900, 2600), -Math.cos(a) * r);
-    const w = rnd(1800, 4200); s.scale.set(w, w * .4, 1);
+    const a = rnd(-Math.PI * .9, Math.PI * .9), r = rnd(1500, 2700);
+    s.position.set(Math.sin(a) * r, rnd(350, 900), -Math.cos(a) * r);
+    const w = rnd(600, 1400); s.scale.set(w, w * .4, 1);
     scene.add(s); clouds.push(s);
   }
 }
@@ -343,7 +346,7 @@ const loaded = new Promise((res, rej) => {
         m.needsUpdate = true;
       }
       o.receiveShadow = true; o.castShadow = !['Terrain', 'VegDS', 'Waterfall'].includes(n);
-      if (/^(Grass|Ferns|Flowers|Lilies)/.test(o.name)) o.layers.set(1);   // 小さな草花は水面に映さない（軽くするため）
+      if (/^(Grass|Ferns|Flowers|Lilies|Reeds|Bushes|Rocks|TreesFar|Crystals)/.test(o.name)) o.layers.set(1);   // 水面には岸の大木・地形・桟橋・滝だけ映す（軽くするため）
       if (n === 'LampGlass') { o.material.emissive = new THREE.Color(0xffb85a); o.material.emissiveIntensity = 3; lamp = o.material; }
       if (n === 'Crystal') {
         o.material = crystalMat = new THREE.MeshStandardMaterial({ color: 0x5f7dff, emissive: 0x4a2fd8, emissiveIntensity: .8, roughness: .1, metalness: .3, transparent: true, opacity: .88, flatShading: true });
@@ -553,8 +556,19 @@ const clock = new THREE.Clock();
 const tipW = new THREE.Vector3(), tmp = new THREE.Vector3();
 let T = 0;
 const waveH = (x, z, t) => .07 * Math.sin(t * 1.3 + x * .35) + .05 * Math.sin(t * .9 + z * .45 + 1.7);
+let perfT = 0, perfN = 0, perfWarm = 0;
+function autoQuality(raw) {
+  // 画面が見えていて、読み込みから少し経ってから。2秒の平均が 40fps を下回ったら解像度を下げる
+  if (document.visibilityState !== 'visible' || raw > .25) return;
+  if ((perfWarm += raw) < 4) return;
+  perfT += raw; perfN++;
+  if (perfT < 2) return;
+  const avg = perfT / perfN; perfT = perfN = 0;
+  if (avg > 1 / 40 && prK > .7) { prK = Math.max(.7, prK - .2); renderer.setPixelRatio(prK); resize(); }
+}
 function loop() {
-  const rdt = Math.min(clock.getDelta(), .05), dt = rdt * timeScale; T += dt;
+  const raw = clock.getDelta(); autoQuality(raw);
+  const rdt = Math.min(raw, .05), dt = rdt * timeScale; T += dt;
   for (const tw of [...tweens]) { tw.t += tw.real ? rdt : dt; const k = Math.min(tw.t / tw.dur, 1); tw.fn(tw.ease(k), k); if (k >= 1) { tweens.delete(tw); tw.res(); } }
   water.material.uniforms.time.value += dt * .55;
   yaw += (yawT - yaw) * .12; pitch += (pitchT - pitch) * .12;
@@ -574,7 +588,7 @@ function loop() {
     b.wings[0].rotation.z = -fl; b.wings[1].rotation.z = fl;
   }
   if (lamp) { const fl = .85 + .15 * Math.sin(T * 13) * Math.sin(T * 7.3); lamp.emissiveIntensity = 3 * fl; if (lampGlow) lampGlow.material.opacity = .75 * fl; if (lampLight) lampLight.intensity = 6 * fl; }
-  FALL.map.offset.y -= dt * .9;
+  FALL.map.offset.y += dt * .9;
   for (const m of fallMists) { m.material.opacity = .4 + .15 * Math.sin(T * 1.3 + m.userData.ph); }
   const cg = 1 + crystBoost;
   for (const s of crystGlows) { const k = .85 + .15 * Math.sin(T * 1.7 + s.position.x); s.scale.setScalar(s.userData.base * k * (1 + crystBoost * .8)); s.material.opacity = Math.min(1, .55 * k * cg); }
