@@ -1777,41 +1777,29 @@ vec3 gameGlow = vec3(0.0);
 if (uGaming.x > 1.5) {
   float cT = uGaming.y;
   vec2 cp = vModel.xy / max(uGaming.z, 1e-4);
-  float cBody = vPart < 0.5 ? 1.0 : 0.6; // 体ははっきり、ヒレは少し控えめに
   vec3 cc = diffuseColor.rgb;
   float cl = dot(cc, vec3(0.2126, 0.7152, 0.0722));
   cc = pow(max(mix(vec3(cl), cc, 1.3), 0.0), vec3(1.25)); // 水中の光で白っぽくなる分、見本の絵の色の濃さに戻す
   cl = dot(cc, vec3(0.2126, 0.7152, 0.0722));
-  float ck = smoothstep(0.05, 0.25, cl);
-  // 1) 絵の中のきらめき・模様の細かい所を、頭から尾の方へ流す
-  #ifdef USE_MAP
-  // 2枚を半周期ずらして重ね、つなぎ目で入れ替えるので、途切れずに流れ続ける
-  float cf1 = fract(cT * 0.05), cf2 = fract(cT * 0.05 + 0.5);
-  vec2 cw = vec2(0.0, 0.004 * sin(cT * 0.9 + vMapUv.x * 30.0));
-  vec2 cuv1 = vMapUv + vec2(cf1 * 0.1 - 0.05, 0.0) + cw, cuv2 = vMapUv + vec2(cf2 * 0.1 - 0.05, 0.0) + cw;
-  vec3 cfl = (texture2D(map, cuv1).rgb - texture2D(map, cuv1, 3.0).rgb) * (1.0 - abs(cf1 * 2.0 - 1.0))
-           + (texture2D(map, cuv2).rgb - texture2D(map, cuv2, 3.0).rgb) * (1.0 - abs(cf2 * 2.0 - 1.0));
-  cc += cfl * 2.0 * cBody;
-  #endif
-  // 2) 星雲のもや：色の帯が体に沿って流れる
-  vec2 cq = cp * vec2(6.0, 9.0) + vec2(cT * 0.45, cT * 0.12);
+  float ck = smoothstep(0.08, 0.3, cl);
+  vec2 cq = cp * 7.0 + vec2(cT * 0.35, cT * 0.07);
   vec2 ci = floor(cq), cf = fract(cq); cf = cf * cf * (3.0 - 2.0 * cf);
   float ch00 = fract(sin(dot(ci, vec2(127.1, 311.7))) * 43758.5453), ch10 = fract(sin(dot(ci + vec2(1.0, 0.0), vec2(127.1, 311.7))) * 43758.5453);
   float ch01 = fract(sin(dot(ci + vec2(0.0, 1.0), vec2(127.1, 311.7))) * 43758.5453), ch11 = fract(sin(dot(ci + vec2(1.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);
   float cn = mix(mix(ch00, ch10, cf.x), mix(ch01, ch11, cf.x), cf.y);
-  float cn2 = 0.5 + 0.5 * sin(cp.x * 22.0 + cT * 1.6 + sin(cp.y * 14.0 - cT * 0.7) * 1.8);
-  float cneb = smoothstep(0.3, 0.9, cn * 0.6 + cn2 * 0.5);
-  vec3 ctint = mix(vec3(1.25, 0.5, 1.05), vec3(0.4, 0.85, 1.35), 0.5 + 0.5 * sin(cT * 0.6 + cp.x * 9.0 + cn * 3.0));
-  diffuseColor.rgb = mix(cc, cc * ctint, cneb * 0.6 * ck * cBody);
-  // 3) 星：流れながらまたたく
-  vec2 cs = cp * 34.0 + vec2(cT * 1.8, sin(cT * 0.5) * 0.4);
+  vec2 cq2 = cp * 13.0 + vec2(cT * 0.6, -cT * 0.1);
+  float cn2 = 0.5 + 0.5 * sin(cq2.x * 1.7 + sin(cq2.y * 1.3 + cT * 0.4) * 2.0) * sin(cq2.y * 1.1 - cT * 0.3);
+  float cneb = smoothstep(0.35, 0.95, cn * 0.65 + cn2 * 0.45);
+  vec3 ctint = mix(vec3(1.0, 0.55, 0.95), vec3(0.45, 0.8, 1.25), 0.5 + 0.5 * sin(cT * 0.5 + cp.x * 6.0 + cn * 3.0));
+  diffuseColor.rgb = mix(cc, cc * ctint * 1.15, cneb * 0.45 * ck);
+  vec2 cs = cp * 55.0 + vec2(cT * 1.4, 0.0);
   vec2 csi = floor(cs);
   float cr = fract(sin(dot(csi, vec2(269.5, 183.3))) * 43758.5453);
   vec2 cso = vec2(fract(cr * 13.7), fract(cr * 71.3)) * 0.6 + 0.2;
   float cd = length(fract(cs) - cso);
-  float ctw = 0.5 + 0.5 * sin(cT * (2.5 + cr * 5.0) + cr * 40.0);
-  float cstar = step(0.6, cr) * (smoothstep(0.22, 0.0, cd) + 0.35 * smoothstep(0.45, 0.0, cd)) * (0.25 + 0.75 * ctw * ctw);
-  gameGlow = ck * (vec3(1.0, 0.95, 1.0) * cstar * 1.8 + cc * ctint * cneb * 0.35) * cBody;
+  float ctw = 0.5 + 0.5 * sin(cT * (2.0 + cr * 4.0) + cr * 40.0);
+  float cstar = step(0.72, cr) * smoothstep(0.16, 0.0, cd) * ctw * ctw;
+  gameGlow = ck * (vec3(1.0, 0.95, 1.0) * cstar * 1.3 + cc * ctint * cneb * 0.18);
 } else if (uGaming.x > 0.5 && (vPart < 5.5 || vPart > 6.5)) {
   float gT = uGaming.y;
   float gs = vModel.x / max(uGaming.z, 1e-4);
