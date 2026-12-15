@@ -520,7 +520,6 @@ var FILES = {
 	cosmoguppy: "cosmoguppy", // 無限釣り用：見本の絵から作った手作りの魚（build/make_fish.py）
 	suishoukujira: "suishoukujira", // 無限釣り用（build/make_fish.py）
 	akebonogoi: "akebonogoi", // 無限釣り用（build/make_fish.py）
-	kinkanryu: "kinkanryu", // 無限釣り用（build/make_fish.py）
 	kasumiuo: "kasumiuo", // 無限釣り用（build/make_fish.py）
 	neonrainbow: "neonrainbow",
 	managatsuo: "managatsuo",
@@ -31716,20 +31715,6 @@ var ALL_SPECIES = [
 		"id": "akebonogoi",
 		"en": "Dawn carp",
 		"lengthCm": [40, 60],
-		"bodyHeight": .25,
-		"cruise": .5,
-		"burst": 2.5,
-		"glide": .3,
-		"hoverPitch": 0,
-		"finFlutter": .008,
-		"finFlag": .035,
-		"finMove": 1
-	},
-	{
-		"name": "キンカンリュウ",
-		"id": "kinkanryu",
-		"en": "Gold-ring dragon",
-		"lengthCm": [80, 120],
 		"bodyHeight": .25,
 		"cruise": .5,
 		"burst": 2.5,
