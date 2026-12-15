@@ -1,4 +1,4 @@
-// なちゃっと水族館（CC0）の魚モデル（軽量版 _lo.glb）を取得する
+// なちゃっと水族館（CC0）の魚モデル（細かい作りの通常版 .glb）を取得する
 import { writeFileSync, existsSync, statSync } from 'fs';
 const BASE = 'https://cda-social.github.io/aquarium/';
 const man = await (await fetch(BASE + 'kit/manifest.json')).json();
@@ -8,7 +8,7 @@ let done = 0;
 await Promise.all(Array.from({ length: 8 }, async () => {
   while (items.length) {
     const [k, v] = items.shift();
-    const f = v.files.find(x => x.path.endsWith('_lo.glb'));
+    const f = v.files.find(x => x.path.endsWith('.glb') && !x.path.endsWith('_lo.glb')) || v.files.find(x => x.path.endsWith('_lo.glb'));
     const out = `../game/fish/${k}.glb`;
     if (!existsSync(out) || statSync(out).size !== f.size) {
       const r = await fetch(BASE + f.url);
