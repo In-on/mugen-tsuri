@@ -1,12 +1,12 @@
 # 無限釣り
 
-ボタンひとつで遊べる、一人称視点の3D釣りガチャゲーム。深い森に囲まれた透き通った秘境の湖が舞台です。桟橋・岩場・草地・大樹の下の4か所を歩いて移動して釣れます。176種類の魚（N / R / SR / UR / LR）を釣って図鑑をうめよう。図鑑が30種になると10連釣りが解放されます。
+ボタンひとつで遊べる、一人称視点の3D釣りガチャゲーム。深い森に囲まれた透き通った秘境の湖が舞台です。桟橋・岩場・草地・大樹の下の4か所を歩いて移動して釣れます。177種類の魚（N / R / SR / UR / LR）を釣って図鑑をうめよう。図鑑が30種になると10連釣りが解放されます。
 
 ## 遊ぶ
 https://in-on.github.io/mugen-tsuri/ をスマホのブラウザで開くと遊べます（iOS 14 以降）。
 
 ## 魚のモデル
-魚の3Dモデルとテクスチャは [なちゃっと水族館](https://cda-social.github.io/aquarium/models-gallery.html) の素材（CC0 1.0）を使っています。
+魚の3Dモデルとテクスチャは [なちゃっと水族館](https://cda-social.github.io/aquarium/models-gallery.html) の素材（CC0 1.0）を使っています。伝説レアの「コスモグッピー」は、同じ素材のグッピーを土台にヒレを大きくし、宇宙柄に塗り直したものです（`build/cosmo_paint.py` → `build/make-cosmo.mjs`）。
 
 ## 構成
 - `docs/` … 公開用（index.html / game.js / assets/scene.glb / fish / thumbs）
