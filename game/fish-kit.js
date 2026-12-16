@@ -518,9 +518,7 @@ var FILES = {
 	asianarowana: "asianarowana",
 	guppy: "guppy",
 	cosmoguppy: "cosmoguppy", // 無限釣り用：見本の絵から作った手作りの魚（build/make_fish.py）
-	suishoukujira: "suishoukujira", // 無限釣り用（build/make_fish.py）
 	akebonogoi: "akebonogoi", // 無限釣り用（build/make_fish.py）
-	kasumiuo: "kasumiuo", // 無限釣り用（build/make_fish.py）
 	nijihanekumanomi: "nijihanekumanomi", // 無限釣り用（build/fish_model.py）
 	sakuraerauo: "sakuraerauo", // 無限釣り用（build/fish_model.py）
 	shabonuo: "shabonuo", // 無限釣り用（build/fish_model.py）
@@ -930,6 +928,7 @@ uniform vec3 uEnv;
 uniform vec4 uFin, uFinMove, uFinMove2;
 uniform vec4 uFinGain;
 uniform float uFinCalm;
+uniform vec4 uCraft; // 無限釣り: 作った魚のヒレを前から後ろへうねらせる（強さ, 体の長さあたりの波の数, 1秒あたりの波, 0）
 uniform vec4 uEyeAim, uPect2, uRibbon, uPectNew, uPectNew2, uPectNew3, uPectNew4, uPectNew5, uPectNew6;
 uniform vec2 uBend2;
 uniform vec4 uBend3;
@@ -1268,6 +1267,24 @@ if (flutter.x > 0.0 && (uFlut.y > 0.0 || uFlut.z > 0.0)) {
     objectNormal = normalize(vec3(objectNormal.x - dz * objectNormal.z, objectNormal.y, objectNormal.z));
   }
 }
+if (uCraft.x > 0.0 && part >= 1.0 && part <= 5.0 && part != 3.0) {
+  // 無限釣り: 作った魚のヒレ。付け根は動かさず、先ほど大きく、頭の側から尾の側へ波が伝わる
+  float cw = part >= 4.0 ? fw : flutter.x;
+  if (cw > 0.0) {
+    float xs = (uSnout - fishP.x) / uLen;
+    float ct = uTime * uCraft.z;
+    bool paired = part >= 4.0;
+    float cph = 6.2831853 * (ct * (paired ? 1.2 : 1.0) - xs * uCraft.y - cw * (paired ? 0.8 : 0.45) - fishP.y / uLen * 0.3) + (paired && piv.z < 0.0 ? 1.9 : 0.0);
+    float ca = uLen * uCraft.x * pow(cw, 1.4) * (paired ? 0.5 : 1.0);
+    float cz = ca * (sin(cph) + 0.3 * sin(2.0 * cph + 0.7));
+    if (paired) fishP += objectNormal * cz;
+    else {
+      float cs = ca * (cos(cph) + 0.6 * cos(2.0 * cph + 0.7)) * 6.2831853 * uCraft.y / uLen;
+      fishP.z += cz;
+      objectNormal = normalize(vec3(objectNormal.x - cs * objectNormal.z, objectNormal.y, objectNormal.z));
+    }
+  }
+}
 if (uRibbon.x != 0.0 && part == 1.0 && finH > 0.0 && flutter.z >= 0.0) {
   float ry = flutter.y;
   float rth = 6.2831853 * (uRibbon.y - uRibbon.z * ry);
@@ -1523,6 +1540,7 @@ function swimMaterial(a, instanced = false) {
 		uPect2: { value: new THREE.Vector4(0, 0, 0, 0) },
 		uBreathe: { value: new THREE.Vector2(0, 0) },
 		uRibbon: { value: new THREE.Vector4(0, 0, 0, 0) },
+		uCraft: { value: new THREE.Vector4(swim.crafted ? .024 : 0, 1.5, .75, 0) },
 		uPectNew: { value: new THREE.Vector4(0, 0, 0, 0) },
 		uPectNew2: { value: new THREE.Vector4(0, 0, 0, 0) },
 		uPectNew3: { value: new THREE.Vector4(0, 0, 0, 0) },
@@ -31705,38 +31723,10 @@ var ALL_SPECIES = [
 		"finMove": 1
 	},
 	{
-		"name": "スイショウクジラ",
-		"id": "suishoukujira",
-		"en": "Crystal whale",
-		"lengthCm": [120, 180],
-		"bodyHeight": .25,
-		"cruise": .5,
-		"burst": 2.5,
-		"glide": .3,
-		"hoverPitch": 0,
-		"finFlutter": .008,
-		"finFlag": .035,
-		"finMove": 1
-	},
-	{
 		"name": "アケボノゴイ",
 		"id": "akebonogoi",
 		"en": "Dawn carp",
 		"lengthCm": [40, 60],
-		"bodyHeight": .25,
-		"cruise": .5,
-		"burst": 2.5,
-		"glide": .3,
-		"hoverPitch": 0,
-		"finFlutter": .008,
-		"finFlag": .035,
-		"finMove": 1
-	},
-	{
-		"name": "カスミウオ",
-		"id": "kasumiuo",
-		"en": "Mist fish",
-		"lengthCm": [30, 50],
 		"bodyHeight": .25,
 		"cruise": .5,
 		"burst": 2.5,

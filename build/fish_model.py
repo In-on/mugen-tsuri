@@ -11,18 +11,6 @@ from scipy import ndimage
 from make_fish import write_glb, HERE, OUT_THUMB, DBG
 
 MODELS = {
-    'suishoukujira': dict(name='スイショウクジラ', src='ref/sheet1.jpg', crop=(430, 20, 1410, 512), length=1.5, width=(.72, .42),
-        style='crystal', eye=(620, 264, 9), iris=((25, 70, 190), (120, 220, 255)), rays=12,
-        body=[(440, 290), (470, 258), (520, 225), (600, 197), (700, 180), (800, 185), (900, 200), (1000, 222), (1100, 248),
-              (1200, 266), (1240, 274), (1250, 283), (1240, 292), (1200, 293), (1100, 298), (1000, 307), (900, 322),
-              (800, 336), (700, 346), (600, 347), (500, 337), (455, 315)],
-        fins=[dict(kind='mid', poly=[(640, 215), (700, 150), (800, 70), (900, 25), (1000, 15), (1075, 40), (1000, 55), (940, 90), (905, 150), (905, 215)]),
-              dict(kind='mid', poly=[(1000, 240), (1050, 190), (1110, 148), (1135, 150), (1110, 200), (1095, 250)]),
-              dict(kind='mid', poly=[(1110, 258), (1160, 200), (1230, 148), (1248, 158), (1215, 230), (1195, 270)]),
-              dict(kind='mid', poly=[(1190, 255), (1280, 200), (1380, 125), (1420, 135), (1420, 425), (1380, 415), (1300, 355), (1190, 300)]),
-              dict(kind='mid', poly=[(950, 318), (1040, 313), (1110, 343), (1180, 383), (1165, 397), (1080, 377), (990, 352)]),
-              dict(kind='pect', root=(700, 258), poly=[(680, 245), (720, 245), (800, 305), (900, 390), (1000, 468), (1012, 494), (990, 498), (900, 465), (800, 405), (720, 340), (690, 300)]),
-              dict(kind='pair', root=(845, 336), poly=[(800, 336), (870, 333), (950, 368), (1035, 400), (1037, 420), (960, 416), (880, 396), (820, 370)])]),
     'akebonogoi': dict(name='アケボノゴイ', src='ref/sheet1.jpg', crop=(433, 537, 1410, 916), length=.5, width=(.62, .38),
         style='scales', scale=15, eye=(497, 722, 14), iris=((150, 90, 10), (240, 190, 60)), rays=9,
         body=[(445, 750), (460, 720), (500, 680), (560, 648), (620, 633), (700, 645), (800, 672), (900, 697), (1000, 712),
@@ -34,15 +22,6 @@ MODELS = {
               dict(kind='mid', poly=[(880, 785), (960, 785), (1002, 830), (1012, 882), (962, 882), (902, 842)]),
               dict(kind='pect', root=(624, 754), poly=[(608, 742), (660, 742), (730, 758), (800, 778), (795, 802), (720, 812), (650, 802), (612, 772)]),
               dict(kind='pair', root=(628, 802), poly=[(595, 792), (660, 798), (722, 860), (712, 912), (668, 902), (620, 852)])]),
-    'kasumiuo': dict(name='カスミウオ', src='ref/sheet2.jpg', crop=(604, 536, 1592, 908), length=.4, width=(.55, .34),
-        style='ghost', scale=10, eye=(663, 643, 9), iris=((20, 40, 90), (90, 150, 230)), rays=10, fin_alpha=.8,
-        body=[(615, 690), (640, 660), (700, 632), (780, 620), (860, 626), (950, 645), (1050, 665), (1150, 680), (1240, 690),
-              (1290, 694), (1295, 700), (1285, 708), (1200, 713), (1100, 726), (1000, 741), (900, 751), (800, 756), (700, 746), (640, 720)],
-        fins=[dict(kind='mid', poly=[(740, 652), (780, 600), (850, 560), (920, 545), (1000, 558), (1080, 588), (1128, 615), (1080, 612), (1000, 592), (950, 602), (935, 660), (870, 655), (800, 650)]),
-              dict(kind='mid', poly=[(1240, 712), (1290, 650), (1380, 600), (1460, 578), (1590, 585), (1592, 745), (1500, 722), (1400, 705), (1300, 725)]),
-              dict(kind='mid', poly=[(880, 748), (1000, 742), (1150, 736), (1300, 728), (1450, 742), (1592, 782), (1592, 860), (1450, 872), (1300, 882), (1100, 905), (950, 905), (902, 862)]),
-              dict(kind='pect', root=(714, 726), poly=[(700, 718), (760, 718), (822, 800), (882, 880), (862, 892), (802, 842), (742, 792), (710, 752)]),
-              dict(kind='pair', root=(812, 752), poly=[(790, 745), (860, 745), (932, 820), (1002, 892), (972, 902), (902, 862), (832, 802)])]),
     # ---- 見本の絵 sheet3・sheet4 から（形と表面の質感に力を入れたもの） ----
     'nijihanekumanomi': dict(name='ニジハネクマノミ', src='ref/sheet3.jpg', crop=(860, 95, 1990, 780), length=.35, width=(.85, .45),
         front_grow=9, snout_blur=40, style='pearl', scale=9, eye=(951, 424, 31), eye_clear=1.6, pupil=.66, iris=((70, 30, 10), (170, 95, 35)), rays=10, fin_alpha=.92,
@@ -142,6 +121,50 @@ def trace_paths(sk):
 
 def smoothstep(a, b, x):
     t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+
+
+def fin_texture(C, M, rx, ry, q, cfg, rng):
+    """ヒレのテクスチャ（キットの魚のヒレのように）：付け根から細い筋が通り、先へ行くと2本に枝分かれする。
+    筋の間の膜はひだになって光と影ができ、先ほど白っぽく透ける。ふちは筋の間の膜が少し引っ込んで、ほつれて見える。
+    C: 色（絵の座標の切り抜き）、M: ヒレの形、(rx, ry): 付け根、q: 絵の何倍の細かさで描くか。返り値: (RGBA, 付け根からいちばん遠い所までの長さ)"""
+    Cq = np.stack([ndimage.zoom(C[..., c], q, order=1) for c in range(3)], -1)
+    Mq = ndimage.zoom(M.astype(float), q, order=1) > .5
+    yy, xx = np.mgrid[0:Mq.shape[0], 0:Mq.shape[1]]
+    dx, dy = (xx + .5) / q - .5 - rx, (yy + .5) / q - .5 - ry
+    rr = np.hypot(dx, dy); th = np.arctan2(dy, dx)
+    rmax = rr[Mq].max(); t = rr / rmax
+    def nz(sig):
+        n = ndimage.gaussian_filter(rng.standard_normal(Mq.shape), sig * q); return n / (n.std() + 1e-9)
+    th0 = np.angle(np.mean(np.exp(1j * th[Mq])))
+    ph = (th - th0 + np.pi) % (2 * np.pi) - np.pi
+    ph = ph + .007 * nz(30) * smoothstep(.2, 1, t)               # 筋はまっすぐすぎず、少しゆらぐ
+    sp = cfg.get('ray_sp', .085) * rmax                           # 先での筋の間かく（枝分かれの前）
+    dth = sp / rmax
+    a = ph / dth                                                 # 整数のところに筋が通る
+    fa = a - np.round(a)
+    sb = smoothstep(.42, .95, t)                                 # 先へ行くほど2本に分かれて開く
+    d = np.abs(np.abs(fa) - .24 * sb)
+    dpx = d * dth * rr                                           # 筋からの距離（絵の画素）
+    lw = .7 + .6 * (1 - t)                                       # 筋の太さ（付け根ほど太い）
+    line = np.exp(-(dpx / lw) ** 2) * smoothstep(.03, .18, t)
+    line *= .84 + .16 * np.cos(2 * np.pi * rr / max(sp * .6, 2.5) + np.round(a) * 1.7) ** 2   # 筋の節
+    side = np.clip(np.exp(-(dpx / (lw * 2.8)) ** 2) - line, 0, 1)
+    fold = (np.sin(2 * np.pi * a) * (1 - sb) + np.cos(4 * np.pi * a) * sb) * smoothstep(.08, .45, t)   # 筋と筋の間の膜のひだ（片側が光り、片側が影）
+    big = np.sin(2 * np.pi * a / 3.3 + 1.2 * nz(40)) * smoothstep(.15, .85, t)   # 大きなひだ
+    shade = 1 + .13 * fold + .08 * big + .03 * nz(6)
+    col = Cq * shade[..., None]
+    col = col * (1 - .08 * side)[..., None]
+    col = col + (255 - col) * (.12 * line)[..., None]
+    col = col + (255 - col) * (.16 * smoothstep(.5, 1.02, t) ** 1.4 * (1 - line))[..., None]   # 先は白っぽく透ける
+    col = np.stack([ndimage.gaussian_filter(col[..., c], .45 * q) for c in range(3)], -1)
+    fa_ = cfg.get('fin_alpha', .95)
+    memb = fa_ * (.84 - .34 * smoothstep(.45, 1.02, t)) * (1 + .05 * fold)
+    A = memb + (fa_ - memb) * np.clip(line * 1.4, 0, 1)
+    A = np.maximum(A, fa_ * smoothstep(.2, .06, t))
+    ed = ndimage.distance_transform_edt(Mq) / q
+    notch = (1.7 * (1 - np.clip(line * 1.5, 0, 1)) + .6 * np.abs(nz(1.5))) * smoothstep(.45, .9, t)   # ふちのほつれ
+    A = A * np.clip((ed - notch) / 1.3, 0, 1)
+    return np.dstack([np.clip(col, 0, 255), np.clip(A, 0, 1) * 255]), rmax
 
 
 def build_model(key, cfg):
@@ -346,7 +369,7 @@ def build_model(key, cfg):
     tex = np.stack([ndimage.gaussian_filter(tex[..., c], cfg.get('soft', 3.0)) for c in range(3)], -1)   # 表面を少しぼかす
 
     # ---------- ヒレのテクスチャ（付け根から広がる筋を描く） ----------
-    G = 8
+    G = 8; FQ = 2                                  # FQ: ヒレは絵の2倍の細かさで描く（細い筋が見えるように）
     for f in items:
         M = f['M']
         known = M & ndimage.binary_erosion(solid, iterations=2) & ~goldd & ~eye_m
@@ -355,7 +378,7 @@ def build_model(key, cfg):
         _, (iy, ix) = ndimage.distance_transform_edt(~known, return_indices=True)
         Cf = ref[iy, ix]
         Cf = np.stack([ndimage.gaussian_filter(Cf[..., c], 2.2) for c in range(3)], -1)
-        Cf = np.clip(Cf.mean(2, keepdims=True) + (Cf - Cf.mean(2, keepdims=True)) * 1.35, 0, 255)   # ヒレは色を少し濃く
+        Cf = np.clip(Cf.mean(2, keepdims=True) + (Cf - Cf.mean(2, keepdims=True)) * 1.12, 0, 255)   # ヒレは色をほんの少し濃く
         if 'root' in f: Rx, Ry = f['root'][0] - X0, f['root'][1] - Y0
         else:
             near = M & ndimage.binary_dilation(body, iterations=3)
@@ -365,20 +388,8 @@ def build_model(key, cfg):
         x0, x1 = max(xs.min() - G - 4, 0), min(xs.max() + G + 5, W)
         y0, y1 = max(ys.min() - G - 4, 0), min(ys.max() + G + 5, H)
         sl = (slice(y0, y1), slice(x0, x1))
-        X, Y = xx[sl], yy[sl]
-        rr = np.hypot(X - Rx, Y - Ry); th = np.arctan2(Y - Ry, X - Rx)
-        Ms = M[sl]
-        rmax = rr[Ms].max(); rref = np.median(rr[Ms])
-        ph = (th - np.median(th[Ms]) + np.pi) % (2 * np.pi) - np.pi
-        ray = (.5 + .5 * np.cos(2 * np.pi * ph * rref / cfg['rays'])) ** 4
-        ray *= smoothstep(.05, .25, rr / rmax)
-        col = Cf[sl] * (.88 + .30 * ray * (.4 + .6 * rr / rmax))[..., None]
-        col += (255 - col) * (.06 * (rr / rmax) ** 2)[..., None]
-        col = np.stack([ndimage.gaussian_filter(col[..., c], 1.4) for c in range(3)], -1)   # ヒレの筋も少しぼかす
-        ed = np.clip(ndimage.distance_transform_edt(Ms) / 2.2, 0, 1)
-        A = ed * cfg.get('fin_alpha', .95) * (.86 + .14 * ray) * (1 - .35 * smoothstep(.7, 1, rr / rmax))
-        A = np.where(rr / rmax < .12, ed, A)
-        f.update(R=(Rx, Ry), rmax=rmax, box=(x0, y0, x1, y1), img=np.dstack([np.clip(col, 0, 255), A * 255]))
+        f.update(R=(Rx, Ry), box=(x0, y0, x1, y1), q=FQ)
+        f['img'], f['rmax'] = fin_texture(Cf[sl], M[sl], Rx - x0, Ry - y0, FQ, cfg, rng)
 
     # 目のテクスチャ
     ES = 128
@@ -517,8 +528,8 @@ def build_model(key, cfg):
                 if (ix, iy) not in vid:
                     px = min(ix * G, W - 1); py = min(iy * G, H - 1)
                     p, nn, fw, pv = place3(px, py, side)
-                    u_ = (sx_ + (np.clip(px, x0, x1 - 1) - x0) * sc) / AW
-                    v_ = (sy_ + (np.clip(py, y0, y1 - 1) - y0) * sc) / AH
+                    u_ = (sx_ + (np.clip(px, x0, x1 - 1) - x0 + .5) * f['q'] * sc) / AW
+                    v_ = (sy_ + (np.clip(py, y0, y1 - 1) - y0 + .5) * f['q'] * sc) / AH
                     vid[(ix, iy)] = vert(p, nn, [float(u_), float(v_)], [part, fw, 0], pv)
                 return vid[(ix, iy)]
             for iy in range(gy0, gy1):

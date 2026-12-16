@@ -16,18 +16,19 @@ export const RANKS = ['N', 'R', 'SR', 'UR', 'LR'];
 // 図鑑の並び: レアリティ順 → 元の並び
 const sortKeys = rOf => DATA.map((d, i) => [d, i]).sort((a, b) => RANKS.indexOf(rOf(a[0])) - RANKS.indexOf(rOf(b[0])) || a[1] - b[1]).map(([d]) => d[0]);
 // ぬいぐるみ風の魚は入れない
-const DROP = new Set(['chibidai', 'kinkanryu']);
+const DROP = new Set(['chibidai', 'kinkanryu', 'suishoukujira', 'kasumiuo']);
 // 番号の移り変わり（前の番号で保存された記録は migrateIds で読み替える）
 //  v1: はじめの並び / v2: ぬいぐるみ風の魚を抜いて詰め、コスモグッピーを末尾に追加
 //  v3: LR をコスモグッピーだけにし、ほかの LR の魚は UR に移した（のちに LR を4種追加）
-//  v4: LR のキンカンリュウを抜いて詰めた（いまの並び）
+//  v4: LR のキンカンリュウを抜いて詰めた（のちに LR を4種追加）
+//  v5: LR のスイショウクジラとカスミウオを抜いて詰めた（いまの並び）
 const WAS_LR = new Set(['gamingchinanago', 'kuromaguro', 'asianarowana', 'napoleon', 'nishikigoi']);
 const oldOrder = sortKeys(d => WAS_LR.has(d[0]) ? 'LR' : d[2]);
-const OLD_KEYS = { 1: oldOrder.filter(k => k !== 'cosmoguppy'), 2: oldOrder.filter(k => !DROP.has(k)), 3: sortKeys(d => d[2]).filter(k => k !== 'chibidai') };
+const OLD_KEYS = { 1: oldOrder.filter(k => k !== 'cosmoguppy'), 2: oldOrder.filter(k => !DROP.has(k)), 3: sortKeys(d => d[2]).filter(k => k !== 'chibidai'), 4: sortKeys(d => d[2]).filter(k => k !== 'chibidai' && k !== 'kinkanryu') };
 const byKey = Object.fromEntries(DATA.map(d => [d[0], d]));
 export const FISH = sortKeys(d => d[2]).filter(k => !DROP.has(k)).map((key, i) => ({ id: i + 1, key, name: byKey[key][1], r: byKey[key][2] }));
 const NEW_ID = Object.fromEntries(FISH.map(f => [f.key, f.id]));
-export const SAVE_V = 4;
+export const SAVE_V = 5;
 export function migrateIds(c, v) {
   const keys = OLD_KEYS[v] || OLD_KEYS[1], o = {};
   for (const [id, n] of Object.entries(c)) { const k = keys[id - 1]; if (k && NEW_ID[k]) o[NEW_ID[k]] = n; }
