@@ -521,6 +521,10 @@ var FILES = {
 	suishoukujira: "suishoukujira", // 無限釣り用（build/make_fish.py）
 	akebonogoi: "akebonogoi", // 無限釣り用（build/make_fish.py）
 	kasumiuo: "kasumiuo", // 無限釣り用（build/make_fish.py）
+	nijihanekumanomi: "nijihanekumanomi", // 無限釣り用（build/fish_model.py）
+	sakuraerauo: "sakuraerauo", // 無限釣り用（build/fish_model.py）
+	shabonuo: "shabonuo", // 無限釣り用（build/fish_model.py）
+	aobianko: "aobianko", // 無限釣り用（build/fish_model.py）
 	neonrainbow: "neonrainbow",
 	managatsuo: "managatsuo",
 	budai: "budai",
@@ -1528,7 +1532,7 @@ function swimMaterial(a, instanced = false) {
 		uBend2: { value: new THREE.Vector2(0, .55) },
 		uBend3: { value: new THREE.Vector4(0, 0, 0, 0) },
 		uLeg: { value: new THREE.Vector4(0, 0, hasLegPart(a.hi) ? 1 : 0, 0) },
-		uGaming: { value: new THREE.Vector4(swim.cosmic ? 2 : swim.picture ? 3 : swim.gaming ? 1 : 0, 0, swim.length, 0) },
+		uGaming: { value: new THREE.Vector4(swim.cosmic ? 2 : swim.picture ? 3 : swim.gaming ? 1 : 0, 0, swim.length, swim.glow || 0) },
 		uRodS: { value: new THREE.Vector4(0, 0, 0, 0) },
 		uRodK: { value: [
 			new THREE.Vector3(),
@@ -1781,6 +1785,9 @@ if (uGaming.x > 2.5) {
   vec3 pc = diffuseColor.rgb;
   float pl = dot(pc, vec3(0.2126, 0.7152, 0.0722));
   diffuseColor.rgb = pow(max(mix(vec3(pl), pc, 1.4), 0.0), vec3(1.45));
+  // 光る部品（部品13：チョウチンの玉）はゆっくり明滅し、uGaming.w のある魚は明るい粒がほのかに光る
+  if (vPart > 12.5 && vPart < 13.5) gameGlow = pc * (1.5 + 0.45 * sin(uGaming.y * 2.2));
+  else if (uGaming.w > 0.0) gameGlow = diffuseColor.rgb * uGaming.w * smoothstep(0.35, 0.8, dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))) * (0.7 + 0.3 * sin(uGaming.y * 1.7 + vModel.x * 40.0 + vModel.y * 23.0));
 // 無限釣り: コスモグッピー（uGaming.x = 2）は、宇宙の模様が尾の方へ流れ、星がまたたく
 } else if (uGaming.x > 1.5) {
   float cT = uGaming.y;
@@ -30027,6 +30034,7 @@ function buildPhotoFish(id, length, batches, asset) {
 			uniforms.uHeadTex.value = b.photos?.head ?? blankTexture();
 			uniforms.uCoverTex.value = b.photos?.cover ?? blankTexture();
 			uniforms.uGaming.value.x = b.swim.cosmic ? 2 : b.swim.picture ? 3 : b.swim.gaming ? 1 : 0;
+			uniforms.uGaming.value.w = b.swim.glow || 0;
 			return true;
 		},
 		shade(opacity) {
@@ -31729,6 +31737,62 @@ var ALL_SPECIES = [
 		"id": "kasumiuo",
 		"en": "Mist fish",
 		"lengthCm": [30, 50],
+		"bodyHeight": .25,
+		"cruise": .5,
+		"burst": 2.5,
+		"glide": .3,
+		"hoverPitch": 0,
+		"finFlutter": .008,
+		"finFlag": .035,
+		"finMove": 1
+	},
+	{
+		"name": "ニジハネクマノミ",
+		"id": "nijihanekumanomi",
+		"en": "Rainbow-wing clownfish",
+		"lengthCm": [25, 40],
+		"bodyHeight": .25,
+		"cruise": .5,
+		"burst": 2.5,
+		"glide": .3,
+		"hoverPitch": 0,
+		"finFlutter": .008,
+		"finFlag": .035,
+		"finMove": 1
+	},
+	{
+		"name": "サクラエラウオ",
+		"id": "sakuraerauo",
+		"en": "Sakura gill fish",
+		"lengthCm": [30, 45],
+		"bodyHeight": .25,
+		"cruise": .5,
+		"burst": 2.5,
+		"glide": .3,
+		"hoverPitch": 0,
+		"finFlutter": .008,
+		"finFlag": .035,
+		"finMove": 1
+	},
+	{
+		"name": "シャボンウオ",
+		"id": "shabonuo",
+		"en": "Soap-bubble fish",
+		"lengthCm": [20, 35],
+		"bodyHeight": .25,
+		"cruise": .5,
+		"burst": 2.5,
+		"glide": .3,
+		"hoverPitch": 0,
+		"finFlutter": .008,
+		"finFlag": .035,
+		"finMove": 1
+	},
+	{
+		"name": "アオビアンコウ",
+		"id": "aobianko",
+		"en": "Blue-fire angler",
+		"lengthCm": [45, 70],
 		"bodyHeight": .25,
 		"cruise": .5,
 		"burst": 2.5,

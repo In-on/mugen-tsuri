@@ -43,6 +43,55 @@ MODELS = {
               dict(kind='mid', poly=[(880, 748), (1000, 742), (1150, 736), (1300, 728), (1450, 742), (1592, 782), (1592, 860), (1450, 872), (1300, 882), (1100, 905), (950, 905), (902, 862)]),
               dict(kind='pect', root=(714, 726), poly=[(700, 718), (760, 718), (822, 800), (882, 880), (862, 892), (802, 842), (742, 792), (710, 752)]),
               dict(kind='pair', root=(812, 752), poly=[(790, 745), (860, 745), (932, 820), (1002, 892), (972, 902), (902, 862), (832, 802)])]),
+    # ---- 見本の絵 sheet3・sheet4 から（形と表面の質感に力を入れたもの） ----
+    'nijihanekumanomi': dict(name='ニジハネクマノミ', src='ref/sheet3.jpg', crop=(860, 95, 1990, 780), length=.35, width=(.85, .45),
+        front_grow=9, snout_blur=40, style='pearl', scale=9, eye=(951, 424, 31), eye_clear=1.6, pupil=.66, iris=((70, 30, 10), (170, 95, 35)), rays=10, fin_alpha=.92,
+        body=[(868, 425), (885, 375), (920, 330), (980, 292), (1060, 258), (1150, 236), (1250, 236), (1340, 256), (1420, 290), (1480, 322),
+              (1530, 342), (1560, 350), (1566, 410), (1560, 470), (1520, 482), (1460, 505), (1400, 545), (1320, 588), (1220, 604),
+              (1120, 595), (1020, 565), (950, 530), (900, 490)],
+        fins=[dict(kind='mid', poly=[(1170, 225), (1200, 160), (1280, 118), (1380, 110), (1470, 130), (1540, 170), (1580, 230), (1580, 280), (1540, 300), (1470, 300), (1440, 292)]),
+              dict(kind='mid', poly=[(1555, 350), (1620, 335), (1700, 300), (1780, 240), (1860, 195), (1950, 180), (1975, 215), (1930, 320), (1910, 420),
+                                     (1925, 520), (1915, 620), (1840, 645), (1760, 590), (1690, 510), (1620, 475), (1560, 470)]),
+              dict(kind='mid', poly=[(1390, 555), (1440, 505), (1510, 490), (1570, 505), (1595, 570), (1585, 640), (1545, 680), (1480, 665), (1420, 615)]),
+              dict(kind='pect', root=(1090, 478), poly=[(1075, 470), (1130, 440), (1210, 430), (1280, 445), (1325, 480), (1335, 540), (1310, 595), (1255, 605), (1180, 590), (1110, 545)]),
+              dict(kind='pair', root=(1195, 580), poly=[(1185, 575), (1240, 585), (1300, 640), (1350, 700), (1348, 760), (1300, 765), (1245, 720), (1205, 660)]),
+              dict(kind='pair', root=(1150, 600), poly=[(1120, 598), (1170, 602), (1192, 660), (1198, 725), (1172, 745), (1138, 700), (1120, 640)])]),
+    'sakuraerauo': dict(name='サクラエラウオ', src='ref/sheet3.jpg', crop=(860, 830, 1995, 1500), length=.4, width=(.92, .5),
+        snout_blur=40, style='pearl', scale=10, eye=(975, 1215, 27), pupil=.72, iris=((30, 15, 35), (130, 70, 110)), rays=8, fin_alpha=.84,
+        body=[(868, 1262), (880, 1215), (915, 1165), (970, 1128), (1050, 1108), (1150, 1100), (1250, 1105), (1350, 1125), (1450, 1158),
+              (1550, 1188), (1650, 1205), (1720, 1212), (1732, 1230), (1720, 1250), (1650, 1256), (1550, 1268), (1450, 1290), (1350, 1306),
+              (1250, 1325), (1150, 1340), (1050, 1350), (960, 1345), (900, 1322), (872, 1290)],
+        erase=[[(866, 1090), (905, 1078), (932, 1130), (908, 1165), (872, 1150)],                   # 絵のエラ（立体のエラを別に作る）
+               [(878, 935), (940, 945), (1002, 995), (1018, 1080), (1002, 1135), (958, 1125), (908, 1062)],
+               [(1036, 1085), (1100, 998), (1205, 955), (1222, 990), (1165, 1068), (1205, 1108), (1215, 1172), (1160, 1195), (1078, 1180), (1036, 1142)]],
+        gills=dict(at=(1092, 1150), col=((248, 118, 148), (255, 214, 224), (214, 178, 240)),
+                   fronds=[(72, 150, 34, .5, -26), (28, 142, 32, .55, 0), (-18, 120, 28, .6, 24)]),
+        fins=[dict(kind='mid', poly=[(1705, 1215), (1720, 1130), (1705, 1000), (1750, 900), (1850, 850), (1940, 860), (1960, 900), (1905, 940), (1960, 1000),
+                                     (1955, 1150), (1985, 1200), (1980, 1250), (1935, 1350), (1935, 1400), (1860, 1460), (1800, 1430), (1720, 1340), (1705, 1262)]),
+              dict(kind='mid', poly=[(1445, 1170), (1480, 1140), (1530, 1128), (1565, 1135), (1565, 1165), (1500, 1180)]),
+              dict(kind='mid', poly=[(1460, 1292), (1550, 1272), (1650, 1258), (1715, 1262), (1738, 1330), (1720, 1355), (1650, 1342), (1550, 1322)]),
+              dict(kind='pect', root=(1120, 1305), poly=[(1105, 1300), (1200, 1292), (1300, 1322), (1380, 1372), (1412, 1422), (1385, 1462), (1322, 1478), (1250, 1462), (1172, 1422), (1122, 1372)])]),
+    'shabonuo': dict(name='シャボンウオ', src='ref/sheet4.jpg', crop=(405, 40, 1005, 430), length=.3, width=(1.0, .55),
+        snout_blur=60, style='opal', scale=9, eye=(480, 274, 17), eye_clear=1.7, pupil=.74, iris=((10, 20, 60), (80, 140, 235)), rays=7, fin_alpha=.7, glow=.55,
+        body=[(418, 275), (428, 242), (448, 218), (470, 200), (520, 182), (560, 176), (600, 180), (650, 195), (700, 215), (750, 243),
+              (800, 266), (845, 278), (848, 300), (800, 302), (750, 315), (700, 330), (650, 350), (600, 362), (550, 366), (500, 356), (450, 332), (425, 302)],
+        erase=[(775, 190, 34), (578, 393, 44), (752, 374, 47), (468, 184, 17)],
+        bubbles=[dict(x=775, y=192, r=28, z=38), dict(x=578, y=390, r=35, z=46), dict(x=752, y=372, r=37, z=40), dict(x=470, y=190, r=13, z=0)],
+        fins=[dict(kind='mid', poly=[(575, 182), (600, 125), (640, 85), (680, 78), (720, 96), (760, 110), (808, 102), (798, 122), (760, 150), (720, 180), (700, 212), (650, 196)]),
+              dict(kind='mid', poly=[(838, 282), (862, 222), (900, 172), (950, 160), (990, 196), (1000, 260), (988, 320), (962, 360), (952, 400), (900, 410), (862, 380), (842, 320)]),
+              dict(kind='pect', root=(592, 286), poly=[(588, 272), (615, 262), (640, 274), (642, 310), (626, 332), (600, 326), (590, 300)])]),
+    'aobianko': dict(name='アオビアンコウ', src='ref/sheet4.jpg', crop=(1440, 30, 2030, 436), length=.6, width=(.95, .42),
+        front_grow=6, snout_blur=10, style='deep', scale=11, eye=(1528, 261, 18), eye_clear=1.7, pupil=.5, iris=((70, 35, 15), (175, 115, 60)), rays=9, glow=.9,
+        body=[(1455, 290), (1460, 255), (1480, 225), (1510, 200), (1560, 180), (1620, 175), (1680, 180), (1740, 200), (1790, 228), (1830, 248),
+              (1862, 262), (1866, 285), (1862, 302), (1820, 315), (1760, 335), (1700, 355), (1640, 365), (1580, 365), (1530, 355), (1480, 330), (1460, 310)],
+        erase=[[(1440, 95), (1505, 40), (1560, 32), (1612, 60), (1615, 168), (1585, 170), (1580, 80), (1550, 62), (1515, 70), (1508, 178), (1440, 182)]],
+        lure=dict(path=[(1596, 182), (1598, 150), (1597, 112), (1590, 82), (1575, 60), (1550, 47), (1525, 49), (1505, 61), (1492, 81), (1484, 104), (1478, 124)],
+                  r=(6.5, 3.5), ball=(1476, 146, 22), stalk=((28, 32, 80), (70, 120, 230)), light=(175, 238, 255)),
+        fins=[dict(kind='mid', poly=[(1620, 172), (1700, 112), (1765, 78), (1762, 118), (1805, 158), (1795, 192), (1825, 236), (1700, 196)]),
+              dict(kind='mid', poly=[(1862, 268), (1900, 240), (1950, 212), (2002, 202), (1990, 240), (1985, 300), (1995, 358), (1980, 368), (1920, 352), (1870, 310)]),
+              dict(kind='mid', poly=[(1722, 342), (1762, 322), (1802, 312), (1810, 332), (1792, 360), (1762, 375), (1722, 360)]),
+              dict(kind='pect', root=(1652, 272), poly=[(1642, 262), (1682, 266), (1722, 300), (1762, 350), (1782, 410), (1742, 415), (1702, 390), (1672, 350), (1646, 300)]),
+              dict(kind='pair', root=(1592, 362), poly=[(1576, 358), (1622, 364), (1652, 400), (1652, 426), (1622, 410), (1590, 395)])]),
 }
 
 
@@ -122,6 +171,11 @@ def build_model(key, cfg):
         gl, gn = ndimage.label(gold)
         gold = np.isin(gl, 1 + np.where(ndimage.sum(gold, gl, range(1, gn + 1)) > 300)[0])
     goldd = ndimage.binary_dilation(gold, iterations=3)
+    era = np.zeros_like(solid)                    # 絵の中で使わない所（立体で別に作る飾り：エラ・泡・ちょうちん）
+    for e in cfg.get('erase', []):
+        if len(e) == 3 and not isinstance(e[0], (tuple, list)): era |= (xx - (e[0] - X0)) ** 2 + (yy - (e[1] - Y0)) ** 2 < e[2] ** 2
+        else: era |= pm(e)
+    goldd |= era
     bp = pm(cfg['body'])                          # 金の輪が横切っても体は切らない
     body = bp | (ndimage.binary_dilation(bp, iterations=cfg.get('grow', 6)) & solid & ~goldd)
     body = ndimage.binary_fill_holes(body)
@@ -158,10 +212,10 @@ def build_model(key, cfg):
         out = np.where(known[..., None], ref, fb)
         return np.stack([ndimage.gaussian_filter(out[..., c], 1.6) for c in range(3)], -1)
     ex, ey, er = cfg['eye']; ex -= X0; ey -= Y0
-    eye_m = (xx - ex) ** 2 + (yy - ey) ** 2 < (er * 2.4) ** 2
+    eye_m = (xx - ex) ** 2 + (yy - ey) ** 2 < (er * cfg.get('eye_clear', 2.4)) ** 2
 
     # ヒレ：囲んだ線の中を種にして、体の外の切り抜きの中を、隣のヒレとぶつかるまで広げる（形は絵の輪郭どおり）
-    outside = solid & ~body
+    outside = solid & ~body & ~era
     seeds = np.zeros((H, W), np.int32); polys = []
     for i, f in enumerate(cfg['fins']):
         R = pm(f['poly']); polys.append(R)
@@ -183,8 +237,8 @@ def build_model(key, cfg):
         M = ndimage.binary_fill_holes(lab == (np.argmax(ndimage.sum(M, lab, range(1, n + 1))) + 1))
         if f['kind'] != 'pect':                     # 付け根を体の中へ少し入れる
             M |= ndimage.binary_dilation(M, iterations=9) & body & ~ndimage.binary_erosion(body, iterations=8)
-        else: front |= ndimage.binary_dilation(M, iterations=3)
-        if f['kind'] == 'pair': front |= ndimage.binary_dilation(M & body, iterations=3)
+        else: front |= ndimage.binary_dilation(M, iterations=cfg.get('front_grow', 3))
+        if f['kind'] == 'pair': front |= ndimage.binary_dilation(M & body, iterations=cfg.get('front_grow', 3))
         items.append(dict(f, M=M))
 
     known_b = body & ~eye_m & ~front & ~goldd & ndimage.binary_erosion(solid, iterations=3)
@@ -239,7 +293,56 @@ def build_model(key, cfg):
         streak = ndimage.gaussian_filter(rng.standard_normal((TH, TW // 16)), (2, .6)).astype(np.float32)
         streak = np.asarray(Image.fromarray(streak).resize((TW, TH), Image.BICUBIC))
         lum *= 1 + .05 * streak / (streak.std() + 1e-6)
+    L0 = tex.mean(2) / 255
+    def noise(sig, shape=PY.shape):
+        n = ndimage.gaussian_filter(rng.standard_normal(shape), sig, mode='wrap'); return n / (n.std() + 1e-9)
+    def irid(ph):                                 # 薄い膜の虹色（水色・桃色・薄紫をめぐる）
+        return np.stack([.5 + .5 * np.cos(2 * np.pi * (ph + o)) for o in (0, .33, .67)], -1)
+    if st in ('pearl', 'opal', 'deep'):           # ごく細かいうろこ（つやの下にうっすら）
+        s = cfg['scale']; rowh = s * .78
+        best = np.full(PY.shape, np.inf); dd = np.ones(PY.shape); post = np.zeros(PY.shape)
+        r0 = np.floor(Yp / rowh)
+        for dr in (-1, 0, 1):
+            r = r0 + dr; cy = (r + .5) * rowh; off = (r % 2) * s * .5
+            c0 = np.floor((Xp - off) / s)
+            for dc in (-1, 0, 1):
+                cx = (c0 + dc + .5) * s + off
+                d = np.hypot(Xp - cx, Yp - cy) / (s * .66)
+                win = (d < 1) & (cx < best)
+                best = np.where(win, cx, best); dd = np.where(win, d, dd); post = np.where(win, (Xp - cx) / (s * .66), post)
+        rim = smoothstep(.72, .95, dd) * (post > -.2)
+        amt = {'pearl': .22, 'opal': .05, 'deep': .7}[st]
+        lum *= 1 + amt * (.10 * rim - .07 * (1 - dd) + .05 * post)
+        add += (amt * 14 * rim * (post > .2))[..., None]
+    if st == 'pearl':                             # 真珠のつや：背中の側に光の帯、明るい所ほど虹色にうつろう
+        band = np.exp(-((aa[:, None] / np.pi - .30) / .09) ** 2) + .5 * np.exp(-((aa[:, None] / np.pi - .62) / .07) ** 2)
+        lum *= 1 + .09 * band - .05 * smoothstep(.75, 1, aa[:, None] / np.pi)
+        ph = Xp / 260 + Yp / 170 + .35 * noise(40)
+        k = smoothstep(.55, .95, L0)[..., None]
+        tex = tex + (irid(ph) * np.array([70, 60, 90]) - 28) * k * .25
+        add += (band * smoothstep(.4, .9, L0) * 26)[..., None]
+    if st == 'opal':                              # オパール：大きくうつろう虹色・中で光る粒・ちらちら光る細かい点
+        ph = Xp / 420 + .45 * noise(90)
+        col = irid(ph) * np.array([110, 110, 80]) + np.array([120, 150, 215])
+        tex = tex * .8 + col * .2
+        lum *= 1 + .08 * noise(45) * smoothstep(.1, .5, aa[:, None] / np.pi)
+        for n_, sig, k_ in ((22, 10, 1500), (70, 4, 800), (420, 1.0, 380)):
+            sp = np.zeros(PY.shape); iy = rng.integers(0, TH, n_); ix = rng.integers(0, TW, n_); sp[iy, ix] = 1
+            blob = ndimage.gaussian_filter(sp, sig, mode='wrap') * k_ * sig ** 2 / 8
+            tint = irid(ndimage.gaussian_filter(rng.random(PY.shape), 25) * 6)
+            add += blob[..., None] * (.55 + .45 * tint) * np.array([.9, 1, 1.1])
+        add += (smoothstep(.15, .0, aa[:, None] / np.pi) * 20 + 0 * Xp)[..., None]
+    if st == 'deep':                              # 深海の肌：背は濃く、細かい光る点がまばらに
+        lum *= 1 - .10 * np.cos(aa)[:, None] * (np.cos(aa)[:, None] > 0) + .04 * noise(6)
+        for p_, sig, k_ in ((.9988, 1.1, 620), (.99965, 1.8, 900)):
+            sp = (rng.random(PY.shape) > p_).astype(float) * smoothstep(.05, .35, aa[:, None] / np.pi) * smoothstep(.9, .6, aa[:, None] / np.pi)
+            add += ndimage.gaussian_filter(sp, sig)[..., None] * k_ * sig ** 2 * np.array([.55, .8, 1.15])
     tex = np.clip(tex * lum[..., None] + add, 0, 255)
+    if cfg.get('snout_blur'):                     # 頭の先ほど、背→腹の向きに模様を均す
+        bl = ndimage.gaussian_filter1d(tex, cfg['snout_blur'], axis=0, mode='nearest')
+        w = (smoothstep(.16, 0, tt) * .9)[None, :, None]; tex = tex * (1 - w) + bl * w
+    fz = smoothstep(.05, 0, tt)[None, :, None]       # 口の先は1点に集まるので、模様を均して放射状の筋を消す
+    tex = tex * (1 - fz) + tex[:, :8].mean((0, 1)) * fz
     tex = np.stack([ndimage.gaussian_filter(tex[..., c], cfg.get('soft', 3.0)) for c in range(3)], -1)   # 表面を少しぼかす
 
     # ---------- ヒレのテクスチャ（付け根から広がる筋を描く） ----------
@@ -285,16 +388,59 @@ def build_model(key, cfg):
     ang = np.arctan2(ey_ - ES / 2, ex_ - ES / 2)
     iris = ia + (ib - ia) * smoothstep(.85, .45, d)[..., None]
     iris = iris * (1 + .12 * np.cos(ang * 23) * (d > .42))[..., None]
-    eimg = np.where((d < .44)[..., None], np.array([8, 10, 16.]), iris)
-    eimg = np.where((d > .86)[..., None], np.array([20, 22, 30.]), eimg)
+    pr = cfg.get('pupil', .44)
+    iris = ia + (ib - ia) * smoothstep(.88, pr + .02, d)[..., None]
+    iris = iris * (1 + .12 * np.cos(ang * 23) * (d > pr))[..., None]
+    eimg = np.where((d < pr)[..., None], np.array([8, 10, 16.]), iris)
+    eimg = np.where((d > .88)[..., None], np.array([20, 22, 30.]), eimg)
     hl = np.exp(-((ex_ - ES * .36) ** 2 + (ey_ - ES * .34) ** 2) / (ES * .07) ** 2)
-    eimg = eimg + (255 - eimg) * hl[..., None] * .95
+    hl2 = np.exp(-((ex_ - ES * .62) ** 2 + (ey_ - ES * .64) ** 2) / (ES * .035) ** 2)   # 小さい2つ目の光（うるんだ目）
+    eimg = eimg + (255 - eimg) * np.clip(hl * .95 + hl2 * .75, 0, 1)[..., None]
     eye_tex = np.dstack([np.clip(eimg, 0, 255), np.full((ES, ES), 255.)])
     # 金の輪のテクスチャ（管のまわりに光の帯）
     gy_ = np.linspace(0, 1, 64)[:, None] * np.ones((1, 64))
     gb = np.array([250, 196, 55.]) * (.7 + .45 * np.clip(np.cos(2 * np.pi * gy_), 0, 1))[..., None]
     gb = gb + (255 - gb) * (np.exp(-((gy_ - .03) / .05) ** 2) * .8)[..., None]
     gold_tex = np.dstack([np.clip(gb, 0, 255), np.full((64, 64), 255.)])
+    extra = {'eye': eye_tex, 'gold': gold_tex}
+    if cfg.get('gills'):                          # エラの房：真ん中の軸から細い枝が斜めに出る羽の形
+        gc = [np.array(c, float) for c in cfg['gills']['col']]
+        FWd, FHd = 96, 256
+        fy, fx = np.mgrid[0:FHd, 0:FWd]
+        s_ = (fy + .5) / FHd; x_ = (fx + .5) / FWd * 2 - 1
+        w_ = np.sin(np.pi * np.clip(s_ * .96, 0, 1) ** .7) ** .55 * (1 - .25 * s_ ** 2)      # 丸い羽の形（ふちはなめらか）
+        w_ = np.maximum(w_, .14 * (s_ < .2))
+        rel = np.abs(x_) / np.maximum(w_, 1e-3)
+        barb = (.5 + .5 * np.cos(2 * np.pi * (s_ * 22 - np.abs(x_) * 3.0))) ** 3
+        barb = ndimage.gaussian_filter(barb, .8)
+        col = gc[0] + (gc[2] - gc[0]) * smoothstep(.5, 1.05, rel)[..., None]
+        col = col + (gc[1] - col) * (np.exp(-(x_ / .06) ** 2) * .8 + barb * .22 * smoothstep(1, .3, rel))[..., None]
+        col = col * (1 - .1 * s_)[..., None]
+        A = smoothstep(1.02, .7, rel) * (.84 + .16 * barb) * smoothstep(1, .9, s_)
+        A = np.maximum(A, (np.abs(x_) < .05) * smoothstep(1, .9, s_))
+        extra['frond'] = np.dstack([np.clip(col, 0, 255), A * 255])
+    if cfg.get('bubbles'):                        # 泡：薄い膜の虹色の帯、ふちほど濃く
+        BS = 128
+        by_, bx_ = np.mgrid[0:BS, 0:BS]
+        u_ = (bx_ + .5) / BS; v_ = (by_ + .5) / BS
+        ph = v_ * 2.2 + .25 * np.sin(2 * np.pi * u_ * 2) + .1 * np.sin(2 * np.pi * u_ * 5)
+        col = irid(ph) * np.array([90, 80, 70]) + np.array([150, 170, 230])
+        A = .30 + .22 * (.5 + .5 * np.cos(2 * np.pi * ph * 2))
+        spk = np.exp(-(((u_ - .3) / .05) ** 2 + ((v_ - .25) / .07) ** 2)) + .6 * np.exp(-(((u_ - .8) / .04) ** 2 + ((v_ - .3) / .05) ** 2))
+        col = col + (255 - col) * spk[..., None]; A = np.clip(A + spk * .6, 0, 1)
+        extra['bubble'] = np.dstack([np.clip(col, 0, 255), A * 255])
+    if cfg.get('lure'):                           # ちょうちん：竿（先へ行くほど青く光る）と光の玉
+        lc = cfg['lure']; a_, b_ = np.array(lc['stalk'][0], float), np.array(lc['stalk'][1], float)
+        t_ = np.linspace(0, 1, 64)[:, None] * np.ones((1, 16))
+        sc_ = a_ + (b_ - a_) * smoothstep(.55, 1, t_)[..., None]
+        sc_ = sc_ * (.8 + .35 * np.sin(np.linspace(0, np.pi, 16))[None, :, None])
+        extra['stalk'] = np.dstack([np.clip(sc_, 0, 255), np.full((64, 16), 255.)])
+        gy2, gx2 = np.mgrid[0:64, 0:64]
+        dl = np.hypot(gx2 - 31.5, gy2 - 31.5) / 32
+        lt = np.array(lc['light'], float)
+        extra['glow'] = np.dstack([np.clip(lt + (255 - lt) * smoothstep(.6, 0, dl)[..., None], 0, 255), np.full((64, 64), 255.)])
+        hc = lt * .85
+        extra['halo'] = np.dstack([np.broadcast_to(hc, (64, 64, 3)), np.full((64, 64), 255. * .22)])
 
     # ---------- アトラスに並べる（上：体、下：ヒレ・目・金） ----------
     AW, AH = 2048, 2048
@@ -303,7 +449,7 @@ def build_model(key, cfg):
     while True:
         place = {}; x = 4; y = TH + 4; rowh = 0; fits = True
         boxes = sorted([(int(f['img'].shape[1] * sc) + 6, int(f['img'].shape[0] * sc) + 6, i) for i, f in enumerate(items)], key=lambda b: -b[1])
-        for w, h, i in boxes + [(ES + 8, ES + 8, 'eye'), (72, 72, 'gold')]:
+        for w, h, i in boxes + [(e.shape[1] + 8, e.shape[0] + 8, k) for k, e in extra.items()]:
             if x + w > AW: x = 4; y += rowh; rowh = 0
             if y + h > AH: fits = False; break
             place[i] = (x, y); x += w; rowh = max(rowh, h)
@@ -314,8 +460,11 @@ def build_model(key, cfg):
         im = im.resize((max(1, int(im.width * sc)), max(1, int(im.height * sc))), Image.LANCZOS)
         px_, py_ = place[i]; atlas[py_ + 3:py_ + 3 + im.height, px_ + 3:px_ + 3 + im.width] = np.asarray(im, float)
         f['slot'] = (px_ + 3, py_ + 3)
-    epx, epy = place['eye']; atlas[epy + 4:epy + 4 + ES, epx + 4:epx + 4 + ES] = eye_tex
-    gpx, gpy = place['gold']; atlas[gpy + 4:gpy + 68, gpx + 4:gpx + 68] = gold_tex
+    slot = {}
+    for k, e in extra.items():
+        qx, qy = place[k]; atlas[qy + 4:qy + 4 + e.shape[0], qx + 4:qx + 4 + e.shape[1]] = e; slot[k] = (qx + 4, qy + 4, e.shape[1], e.shape[0])
+    epx, epy = slot['eye'][0] - 4, slot['eye'][1] - 4
+    gpx, gpy = slot['gold'][0] - 4, slot['gold'][1] - 4
     a = atlas[..., 3] > 8                           # 透けている所の色を外へにじませる（ふちに黒い線が出ないように）
     _, (iy, ix) = ndimage.distance_transform_edt(~a, return_indices=True)
     atlas[..., :3] = atlas[iy, ix, :3]
@@ -461,11 +610,88 @@ def build_model(key, cfg):
                             idx += [a, a + NS, b, b, a + NS, b + NS]
                     nrings += 1
 
+    def tuv(k, u, v):                             # 飾りのテクスチャの中の位置
+        qx, qy, qw, qh = slot[k]
+        return [float((qx + .5 + u * (qw - 1)) / AW), float((qy + .5 + v * (qh - 1)) / AH)]
+
+    def sphere(C, r, k, part, sq=(1, 1, 1), NLA=12, NLO=20, side=1):
+        first = len(pos)
+        for i in range(NLA + 1):
+            th = np.pi * i / NLA
+            for j in range(NLO + 1):
+                ph = 2 * np.pi * j / NLO
+                n = np.array([np.sin(th) * np.cos(ph), np.cos(th), np.sin(th) * np.sin(ph) * side])
+                p = np.array(C) + n * r * np.array(sq)
+                vert(p.tolist(), (n / np.array(sq)).tolist(), tuv(k, j / NLO, i / NLA), [part, 0, 0])
+        for i in range(NLA):
+            for j in range(NLO):
+                a, b = first + i * (NLO + 1) + j, first + i * (NLO + 1) + j + 1
+                c, d = a + NLO + 1, b + NLO + 1
+                idx.extend([a, b, c, b, d, c] if side > 0 else [a, c, b, b, c, d])
+
+    # エラ（羽の房）：頭の後ろの左右から3本ずつ、外へ広がる。付け根を軸にゆっくりそよぐ
+    if cfg.get('gills'):
+        gl = cfg['gills']; gx, gy = gl['at'][0] - X0, gl['at'][1] - Y0
+        for side in (1, -1):
+            for phi, ln, wd, back, dy in gl['fronds']:
+                ry = gy + dy
+                root = np.array(P(gx, ry, side * float(surf(gx, ry)) * S * .8))
+                phr = np.radians(phi)
+                dv = np.array([-back, np.sin(phr), side * np.cos(phr)]); dv /= np.linalg.norm(dv)
+                n0 = np.array([1., 0, side * .7]); n0 /= np.linalg.norm(n0)
+                wv = np.cross(dv, n0); wv /= np.linalg.norm(wv)
+                nv = np.cross(wv, dv); nv /= np.linalg.norm(nv)
+                L_, Wd_ = ln * S, wd * S
+                NSg, NWg = 14, 4; first = len(pos)
+                pv = root.tolist()
+                for i in range(NSg + 1):
+                    s_ = i / NSg
+                    for j in range(NWg + 1):
+                        xw = j / NWg * 2 - 1
+                        p = root + dv * L_ * s_ + wv * Wd_ * xw + nv * L_ * (.12 * s_ * s_ - .06 * xw * xw * s_)   # 先が少し反り、横に丸まる
+                        vert(p.tolist(), nv.tolist(), tuv('frond', j / NWg, s_), [5, .45 * s_, 0], (pv[0], -pv[2], pv[1]))
+                for i in range(NSg):
+                    for j in range(NWg):
+                        a, b = first + i * (NWg + 1) + j, first + i * (NWg + 1) + j + 1
+                        idx.extend([a, b, a + NWg + 1, b, b + NWg + 1, a + NWg + 1])
+
+    # 泡（半透明の玉）
+    for bb in cfg.get('bubbles', []):
+        bx_, by_ = bb['x'] - X0, bb['y'] - Y0
+        for side in ((1, -1) if bb['z'] > 0 else (1,)):
+            sphere(P(bx_, by_, side * bb['z'] * S), bb['r'] * S, 'bubble', 3)
+
+    # ちょうちん：おでこから伸びる竿（管）と、先の光る玉
+    if cfg.get('lure'):
+        lc = cfg['lure']
+        pts = np.array([(x - X0, y - Y0) for x, y in lc['path']], float)
+        seg = np.r_[0, np.cumsum(np.hypot(*np.diff(pts, axis=0).T))]
+        ss = np.linspace(0, seg[-1], 48)
+        Q = np.array([P(np.interp(s_, seg, pts[:, 0]), np.interp(s_, seg, pts[:, 1])) for s_ in ss])
+        Q = np.stack([ndimage.gaussian_filter1d(Q[:, c], 1.5, mode='nearest') for c in range(3)], 1)
+        Rr = np.linspace(lc['r'][0], lc['r'][1], len(Q)) * S
+        T = np.gradient(Q, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True) + 1e-12
+        NS = 10; first = len(pos)
+        for q in range(len(Q)):
+            N1 = np.array([0, 0, 1.]); B1 = np.cross(T[q], N1); B1 /= np.linalg.norm(B1) + 1e-12
+            for jj in range(NS + 1):
+                a2 = 2 * np.pi * jj / NS
+                dv = N1 * np.cos(a2) + B1 * np.sin(a2)
+                vert((Q[q] + dv * Rr[q]).tolist(), dv.tolist(), tuv('stalk', jj / NS, q / (len(Q) - 1)), [12, 0, 0])
+        for q in range(len(Q) - 1):
+            for jj in range(NS):
+                a, b = first + q * (NS + 1) + jj, first + q * (NS + 1) + jj + 1
+                idx.extend([a, a + NS + 1, b, b, a + NS + 1, b + NS + 1])
+        bx_, by_, br = lc['ball']
+        sphere(P(bx_ - X0, by_ - Y0), br * S, 'glow', 13)
+        sphere(P(bx_ - X0, by_ - Y0), br * 1.6 * S, 'halo', 3)
+
     pos = np.array(pos, np.float32); nor = np.array(nor, np.float32); uv = np.array(uv, np.float32)
     fin = np.array(fin, np.float32); piv = np.array(piv, np.float32)
     idx = np.array(idx, np.uint32 if len(pos) > 65535 else np.uint16)
     swim = {'snout': LEN / 2, 'length': LEN, 'lambda': 1, 'freq': 2.4, 'amp': .72, 'env': [.015, -.07, .16], 'flat': False,
             'name': cfg['name'], 'photo': [837.5, 461.54, 31660], 'crafted': True, 'maker': 'fish_model'}   # 描き直したテクスチャなので、色の濃さを戻す補正はしない
+    if cfg.get('glow'): swim['glow'] = cfg['glow']          # 明るい所が少し光る（fish-kit.js の uGaming.w）
     swim.update(cfg.get('swim', {}))
     out = write_glb(key, swim, pos, nor, uv, fin, piv, idx, atlas_img)
     render_thumb(pos, nor, uv, idx, atlas_img, os.path.join(OUT_THUMB, key + '.webp'))
@@ -477,13 +703,13 @@ def build_model(key, cfg):
         for i, f in enumerate(items): vis[f['M']] = [(230, 80, 80), (80, 200, 80), (80, 120, 230), (220, 200, 60), (200, 80, 220), (60, 210, 210), (240, 140, 40)][i % 7]
         vis[gold] = (255, 230, 0)
         Image.fromarray(vis).save(os.path.join(DBG, key + '_parts.png'))
+        render_thumb(pos, nor, uv, idx, atlas_img, os.path.join(DBG, key + '_front.png'), 600, 600, ry=-1.25, rx=.1)
     print(key, 'verts', len(pos), 'tris', len(idx) // 3, 'fins', len(items), 'rings', nrings, 'scale', round(sc, 2), 'size', os.path.getsize(out))
 
 
-def render_thumb(pos, nor, uv, idx, atlas_img, out, W=720, H=480):
+def render_thumb(pos, nor, uv, idx, atlas_img, out, W=720, H=480, ry=-.38, rx=.16):
     """図鑑の画像：作った立体を、少し斜め前から見た絵にする（頭を右）"""
     A = np.asarray(atlas_img, float) / 255; AH_, AW_ = A.shape[:2]
-    ry, rx = -.38, .16
     Rym = np.array([[np.cos(ry), 0, np.sin(ry)], [0, 1, 0], [-np.sin(ry), 0, np.cos(ry)]])
     Rxm = np.array([[1, 0, 0], [0, np.cos(rx), -np.sin(rx)], [0, np.sin(rx), np.cos(rx)]])
     Rm = Rxm @ Rym
@@ -525,4 +751,5 @@ def render_thumb(pos, nor, uv, idx, atlas_img, out, W=720, H=480):
         img[yy_, xx_, 3] = al[:, 0] + img[yy_, xx_, 3] * (1 - al[:, 0])
     rgb = np.where(img[..., 3:4] > 1e-4, img[..., :3] / np.maximum(img[..., 3:4], 1e-4), 0)
     im = Image.fromarray(np.dstack([np.clip(rgb, 0, 1) * 255, img[..., 3] * 255]).round().astype(np.uint8), 'RGBA')
+    if out.endswith('.png'): im.save(out); return
     im.resize((W // 2, H // 2), Image.LANCZOS).save(out, 'WEBP', quality=86, method=6)
