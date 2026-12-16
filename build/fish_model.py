@@ -65,7 +65,8 @@ MODELS = {
               (1862, 262), (1866, 285), (1862, 302), (1820, 315), (1760, 335), (1700, 355), (1640, 365), (1580, 365), (1530, 355), (1480, 330), (1460, 310)],
         erase=[[(1440, 95), (1505, 40), (1560, 32), (1612, 60), (1615, 168), (1585, 170), (1580, 80), (1550, 62), (1515, 70), (1508, 178), (1440, 182)]],
         lure=dict(path=[(1596, 182), (1598, 150), (1597, 112), (1590, 82), (1575, 60), (1550, 47), (1525, 49), (1505, 61), (1492, 81), (1484, 104), (1478, 124)],
-                  r=(6.5, 3.5), ball=(1476, 146, 22), stalk=((28, 32, 80), (70, 120, 230)), light=(175, 238, 255)),
+                  r=(5, 1.8), ball=(1476, 148, 20), stalk=((28, 32, 80), (70, 120, 230)), light=(175, 238, 255),
+                  fil=[(-60, 26, .35, 1.1), (40, 34, -.3, 1.2), (150, 20, .4, 1.0), (-150, 15, -.5, .9)]),
         fins=[dict(kind='mid', poly=[(1620, 172), (1700, 112), (1765, 78), (1762, 118), (1805, 158), (1795, 192), (1825, 236), (1700, 196)]),
               dict(kind='mid', poly=[(1862, 268), (1900, 240), (1950, 212), (2002, 202), (1990, 240), (1985, 300), (1995, 358), (1980, 368), (1920, 352), (1870, 310)]),
               dict(kind='mid', poly=[(1722, 342), (1762, 322), (1802, 312), (1810, 332), (1792, 360), (1762, 375), (1722, 360)]),
@@ -440,18 +441,42 @@ def build_model(key, cfg):
         spk = np.exp(-(((u_ - .3) / .05) ** 2 + ((v_ - .25) / .07) ** 2)) + .6 * np.exp(-(((u_ - .8) / .04) ** 2 + ((v_ - .3) / .05) ** 2))
         col = col + (255 - col) * spk[..., None]; A = np.clip(A + spk * .6, 0, 1)
         extra['bubble'] = np.dstack([np.clip(col, 0, 255), A * 255])
-    if cfg.get('lure'):                           # ちょうちん：竿（先へ行くほど青く光る）と光の玉
+    if cfg.get('lure'):                           # ちょうちん（竿・発光器の袋・中の光・まわりの光・垂れる糸）
         lc = cfg['lure']; a_, b_ = np.array(lc['stalk'][0], float), np.array(lc['stalk'][1], float)
-        t_ = np.linspace(0, 1, 64)[:, None] * np.ones((1, 16))
-        sc_ = a_ + (b_ - a_) * smoothstep(.55, 1, t_)[..., None]
-        sc_ = sc_ * (.8 + .35 * np.sin(np.linspace(0, np.pi, 16))[None, :, None])
-        extra['stalk'] = np.dstack([np.clip(sc_, 0, 255), np.full((64, 16), 255.)])
-        gy2, gx2 = np.mgrid[0:64, 0:64]
-        dl = np.hypot(gx2 - 31.5, gy2 - 31.5) / 32
         lt = np.array(lc['light'], float)
-        extra['glow'] = np.dstack([np.clip(lt + (255 - lt) * smoothstep(.6, 0, dl)[..., None], 0, 255), np.full((64, 64), 255.)])
-        hc = lt * .85
-        extra['halo'] = np.dstack([np.broadcast_to(hc, (64, 64, 3)), np.full((64, 64), 255. * .22)])
+        lrng = np.random.default_rng(7)
+        # 竿：体の色から先へ行くほど青く透ける。節の輪と、背の側の細い線
+        t_ = (np.arange(128)[:, None] + .5) / 128 * np.ones((1, 32))
+        a2 = (np.arange(32)[None, :] + .5) / 32 * np.ones((128, 1))
+        sc_ = a_ + (b_ - a_) * smoothstep(.35, 1, t_)[..., None]
+        ring = (.5 + .5 * np.cos(2 * np.pi * (t_ * 26 + .08 * np.sin(2 * np.pi * a2)))) ** 6
+        sc_ = sc_ * (1 - .32 * ring * smoothstep(.95, .3, t_))[..., None]
+        sc_ = sc_ * (.72 + .42 * np.sin(np.pi * a2) ** .7)[..., None]
+        line = np.exp(-((a2 - .5) / .05) ** 2) * smoothstep(.2, .9, t_)
+        sc_ = sc_ + (lt - sc_) * (line * .55)[..., None]
+        sc_ = ndimage.gaussian_filter(sc_, (.8, .8, 0))
+        extra['stalk'] = np.dstack([np.clip(sc_, 0, 255), np.full((128, 32), 255.)])
+        # 発光器の袋：上（竿の付く側）は黒っぽい色素の帽子、下は透ける膜に細い筋
+        BU = 96
+        vv, uu = np.mgrid[0:BU, 0:BU]; vv = (vv + .5) / BU; uu = (uu + .5) / BU
+        cap = smoothstep(.46, .3, vv + .02 * np.sin(2 * np.pi * uu * 3) + .012 * np.sin(2 * np.pi * uu * 7 + 1))
+        spk = ndimage.gaussian_filter(lrng.random((BU, BU)), 1.2); spk = (spk - spk.mean()) / (spk.std() + 1e-9)
+        vein = (.5 + .5 * np.cos(2 * np.pi * (uu * 7 + .05 * np.sin(2 * np.pi * vv * 3)))) ** 30 * smoothstep(.35, .6, vv) * smoothstep(1, .8, vv)
+        mem = np.array([120, 200, 255.]) * np.ones((BU, BU, 1))
+        mem = mem + (lt - mem) * (vein * .5)[..., None]
+        capc = np.array([22, 26, 70.]) * (1 + .18 * spk)[..., None]
+        capc = capc + (np.array([60, 110, 200.]) - capc) * (smoothstep(.25, .42, vv) * .6)[..., None]   # 帽子のふちは光が透けて少し青い
+        col = mem + (capc - mem) * cap[..., None]
+        A = .26 + .15 * vein
+        A = A + (1 - A) * cap
+        extra['bulb'] = np.dstack([np.clip(col, 0, 255), np.clip(A, 0, 1) * 255])
+        # 中の光（向きで色を変えるのはシェーダー）・まわりの光・糸
+        extra['glow'] = np.dstack([np.broadcast_to(lt, (16, 16, 3)), np.full((16, 16), 255.)])
+        extra['halo'] = np.dstack([np.broadcast_to(lt, (16, 16, 3)), np.full((16, 16), 255.)])
+        fv = (np.arange(64)[:, None] + .5) / 64 * np.ones((1, 8))
+        fc = np.array([60, 90, 190.]) + (lt - np.array([60, 90, 190.])) * smoothstep(.1, .95, fv)[..., None]
+        fc = fc * (1 - .08 * ((.5 + .5 * np.cos(2 * np.pi * fv * 9)) ** 6))[..., None]
+        extra['fil'] = np.dstack([np.clip(fc, 0, 255), (.75 - .4 * fv) * 255])
 
     # ---------- アトラスに並べる（上：体、下：ヒレ・目・金） ----------
     AW, AH = 2048, 2048
@@ -672,36 +697,79 @@ def build_model(key, cfg):
         for side in ((1, -1) if bb['z'] > 0 else (1,)):
             sphere(P(bx_, by_, side * bb['z'] * S), bb['r'] * S, 'bubble', 3)
 
-    # ちょうちん：おでこから伸びる竿（管）と、先の光る玉
-    if cfg.get('lure'):
-        lc = cfg['lure']
-        pts = np.array([(x - X0, y - Y0) for x, y in lc['path']], float)
-        seg = np.r_[0, np.cumsum(np.hypot(*np.diff(pts, axis=0).T))]
-        ss = np.linspace(0, seg[-1], 48)
-        Q = np.array([P(np.interp(s_, seg, pts[:, 0]), np.interp(s_, seg, pts[:, 1])) for s_ in ss])
-        Q = np.stack([ndimage.gaussian_filter1d(Q[:, c], 1.5, mode='nearest') for c in range(3)], 1)
-        Rr = np.linspace(lc['r'][0], lc['r'][1], len(Q)) * S
+    # ちょうちん：おでこから伸びる竿、先の発光器（色素の帽子をかぶった透ける袋と、中の光）、垂れる糸、まわりの光
+    # 部品 12＝竿、13＝中の光、14＝袋、15＝まわりの光、16＝糸。_FIN の 2 番目は竿の付け根からの割合（揺れに使う）
+    def tube(Q, Rr, k, part, s0, s1, NS=10):
         T = np.gradient(Q, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True) + 1e-12
-        NS = 10; first = len(pos)
+        N1 = np.cross(T[0], [0, 0, 1.] if abs(T[0][2]) < .9 else [0, 1., 0]); N1 /= np.linalg.norm(N1)
+        first = len(pos)
         for q in range(len(Q)):
-            N1 = np.array([0, 0, 1.]); B1 = np.cross(T[q], N1); B1 /= np.linalg.norm(B1) + 1e-12
+            N1 = N1 - T[q] * np.dot(N1, T[q]); N1 /= np.linalg.norm(N1) + 1e-12
+            B1 = np.cross(T[q], N1); s_ = q / (len(Q) - 1)
             for jj in range(NS + 1):
                 a2 = 2 * np.pi * jj / NS
                 dv = N1 * np.cos(a2) + B1 * np.sin(a2)
-                vert((Q[q] + dv * Rr[q]).tolist(), dv.tolist(), tuv('stalk', jj / NS, q / (len(Q) - 1)), [12, 0, 0])
+                vert((Q[q] + dv * Rr[q]).tolist(), dv.tolist(), tuv(k, jj / NS, s_), [part, s0 + (s1 - s0) * s_, 0])
         for q in range(len(Q) - 1):
             for jj in range(NS):
                 a, b = first + q * (NS + 1) + jj, first + q * (NS + 1) + jj + 1
                 idx.extend([a, a + NS + 1, b, b, a + NS + 1, b + NS + 1])
+
+    def blob(C, r, k, part, s, rfn=lambda th, ph: 1.0, NLA=18, NLO=28):
+        first = len(pos)
+        for i in range(NLA + 1):
+            th = np.pi * i / NLA
+            for j in range(NLO + 1):
+                ph = 2 * np.pi * j / NLO
+                n = np.array([np.sin(th) * np.cos(ph), np.cos(th), np.sin(th) * np.sin(ph)])
+                vert((np.array(C) + n * r * rfn(th, ph)).tolist(), n.tolist(), tuv(k, j / NLO, i / NLA), [part, s, 0])
+        for i in range(NLA):
+            for j in range(NLO):
+                a, b = first + i * (NLO + 1) + j, first + i * (NLO + 1) + j + 1
+                idx.extend([a, b, a + NLO + 1, b, b + NLO + 1, a + NLO + 1])
+
+    if cfg.get('lure'):
+        lc = cfg['lure']
+        pts = np.array([(x - X0, y - Y0) for x, y in lc['path']], float)
+        seg = np.r_[0, np.cumsum(np.hypot(*np.diff(pts, axis=0).T))]
+        ss = np.linspace(0, seg[-1], 64)
+        Q = np.array([P(np.interp(s_, seg, pts[:, 0]), np.interp(s_, seg, pts[:, 1])) for s_ in ss])
+        Q = np.stack([ndimage.gaussian_filter1d(Q[:, c], 2, mode='nearest') for c in range(3)], 1)
+        tq = np.linspace(0, 1, len(Q))
+        Rr = (lc['r'][0] + (lc['r'][1] - lc['r'][0]) * tq ** .6) * S
+        Rr = Rr * (1 + .5 * np.exp(-(tq / .05) ** 2))           # 付け根は少し太く、おでこから生える
+        tube(Q, Rr, 'stalk', 12, 0, 1, NS=12)
         bx_, by_, br = lc['ball']
-        sphere(P(bx_ - X0, by_ - Y0), br * S, 'glow', 13)
-        sphere(P(bx_ - X0, by_ - Y0), br * 1.6 * S, 'halo', 3)
+        R0 = br * S
+        Td = Q[-1] - Q[-4]; Td /= np.linalg.norm(Td)
+        C = Q[-1] + Td * R0 * .62                               # 竿の先が袋の上にちょうど刺さる所
+        # 中の光：袋の下寄りに、少し縦長
+        blob(C + np.array([0, -.14 * R0, 0]), R0 * .38, 'glow', 13, 1, lambda th, ph: 1 + .15 * np.cos(th) ** 2, 12, 20)
+        # 袋：竿の側がすぼまったしずく形。ふちが少しでこぼこ
+        def bulb_r(th, ph):
+            return (.78 + .22 * smoothstep(0, 1.4, th)) * (1 + .035 * np.sin(5 * ph + 1.3) * np.sin(th) + .025 * np.sin(9 * ph) * np.sin(th) ** 2)
+        blob(C, R0 * .92, 'bulb', 14, 1, bulb_r)
+        # 糸：袋の下から垂れて、先に小さな光の粒
+        for ang, ln, curl, rr in lc.get('fil', []):
+            a = np.radians(ang)
+            d0 = np.array([np.sin(a) * .55, -1., np.cos(a) * .55]); d0 /= np.linalg.norm(d0)
+            st = C + d0 * R0 * .82
+            nq = 18; L_ = ln * S
+            side = np.cross(d0, [0, 0, 1.]) if abs(d0[2]) < .9 else np.array([1., 0, 0]); side /= np.linalg.norm(side)
+            Qf = np.array([st + d0 * L_ * u + side * L_ * curl * u * u + np.array([0, -.15, 0]) * L_ * u * u for u in np.linspace(0, 1, nq)])
+            Rf = np.linspace(rr, rr * .35, nq) * S
+            tube(Qf, Rf, 'fil', 16, 1, 1.6, NS=6)
+            blob(Qf[-1], rr * 1.05 * S, 'glow', 13, 1.6, NLA=6, NLO=8)
+        # まわりの光（ふちほど薄くなるのはシェーダー）
+        blob(C, R0 * 2.2, 'halo', 15, 1, NLA=12, NLO=20)
+        swim_lure = [float(v) for v in Q[0]] + [1.0]
 
     pos = np.array(pos, np.float32); nor = np.array(nor, np.float32); uv = np.array(uv, np.float32)
     fin = np.array(fin, np.float32); piv = np.array(piv, np.float32)
     idx = np.array(idx, np.uint32 if len(pos) > 65535 else np.uint16)
     swim = {'snout': LEN / 2, 'length': LEN, 'lambda': 1, 'freq': 2.4, 'amp': .72, 'env': [.015, -.07, .16], 'flat': False,
             'name': cfg['name'], 'photo': [837.5, 461.54, 31660], 'crafted': True, 'maker': 'fish_model'}   # 描き直したテクスチャなので、色の濃さを戻す補正はしない
+    if cfg.get('lure'): swim['lure'] = swim_lure            # 竿の付け根（fish-kit.js の uLure：ここを軸に揺れる）
     if cfg.get('glow'): swim['glow'] = cfg['glow']          # 明るい所が少し光る（fish-kit.js の uGaming.w）
     swim.update(cfg.get('swim', {}))
     out = write_glb(key, swim, pos, nor, uv, fin, piv, idx, atlas_img)

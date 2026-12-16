@@ -928,7 +928,8 @@ uniform vec3 uEnv;
 uniform vec4 uFin, uFinMove, uFinMove2;
 uniform vec4 uFinGain;
 uniform float uFinCalm;
-uniform vec4 uCraft; // 無限釣り: 作った魚のヒレを前から後ろへうねらせる（強さ, 体の長さあたりの波の数, 1秒あたりの波, 0）
+uniform vec4 uLure; // 無限釣り: ちょうちんの竿の付け根（xyz）と揺れの強さ（w、0 なら揺れない）
+uniform vec4 uCraft; //無限釣り: 作った魚のヒレを前から後ろへうねらせる（強さ, 体の長さあたりの波の数, 1秒あたりの波, 0）
 uniform vec4 uEyeAim, uPect2, uRibbon, uPectNew, uPectNew2, uPectNew3, uPectNew4, uPectNew5, uPectNew6;
 uniform vec2 uBend2;
 uniform vec4 uBend3;
@@ -1267,6 +1268,21 @@ if (flutter.x > 0.0 && (uFlut.y > 0.0 || uFlut.z > 0.0)) {
     objectNormal = normalize(vec3(objectNormal.x - dz * objectNormal.z, objectNormal.y, objectNormal.z));
   }
 }
+if (uLure.w > 0.0 && part >= 12.0 && part <= 16.0 && !hasPiv) {
+  // 無限釣り: ちょうちん。竿の付け根を軸に、先ほど大きくゆっくり揺れる。垂れる糸は少し遅れてなびく
+  float ls = fw, la = min(fw, 1.0);
+  float lg = la * la * uLure.w * (0.11 * sin(uTime * 1.1) + 0.04 * sin(uTime * 2.3 + 1.0));
+  float lc = cos(lg), lsn = sin(lg);
+  vec3 ld = fishP - uLure.xyz;
+  fishP = uLure.xyz + vec3(ld.x * lc - ld.y * lsn, ld.x * lsn + ld.y * lc, ld.z);
+  objectNormal = vec3(objectNormal.x * lc - objectNormal.y * lsn, objectNormal.x * lsn + objectNormal.y * lc, objectNormal.z);
+  fishP.z += uLen * 0.035 * uLure.w * la * la * sin(uTime * 0.8 + 0.5);
+  if (ls > 1.0) {
+    float lk = (ls - 1.0) / 0.6;
+    fishP.x += uLen * 0.014 * lk * lk * sin(uTime * 1.9 - lk * 2.0);
+    fishP.z += uLen * 0.014 * lk * lk * cos(uTime * 1.5 - lk * 2.0);
+  }
+}
 if (uCraft.x > 0.0 && part >= 1.0 && part <= 5.0 && part != 3.0) {
   // 無限釣り: 作った魚のヒレ。付け根は動かさず、先ほど大きく、頭の側から尾の側へ波が伝わる
   float cw = part >= 4.0 ? fw : flutter.x;
@@ -1541,6 +1557,7 @@ function swimMaterial(a, instanced = false) {
 		uBreathe: { value: new THREE.Vector2(0, 0) },
 		uRibbon: { value: new THREE.Vector4(0, 0, 0, 0) },
 		uCraft: { value: new THREE.Vector4(swim.crafted ? .024 : 0, 1.5, .75, 0) },
+		uLure: { value: swim.lure ? new THREE.Vector4(...swim.lure) : new THREE.Vector4() },
 		uPectNew: { value: new THREE.Vector4(0, 0, 0, 0) },
 		uPectNew2: { value: new THREE.Vector4(0, 0, 0, 0) },
 		uPectNew3: { value: new THREE.Vector4(0, 0, 0, 0) },
@@ -1804,7 +1821,28 @@ if (uGaming.x > 2.5) {
   float pl = dot(pc, vec3(0.2126, 0.7152, 0.0722));
   diffuseColor.rgb = pow(max(mix(vec3(pl), pc, 1.4), 0.0), vec3(1.45));
   // 光る部品（部品13：チョウチンの玉）はゆっくり明滅し、uGaming.w のある魚は明るい粒がほのかに光る
-  if (vPart > 12.5 && vPart < 13.5) gameGlow = pc * (1.5 + 0.45 * sin(uGaming.y * 2.2));
+  if (vPart > 12.5 && vPart < 16.5) {
+    // ちょうちん：13＝中の光（正面ほど白く熱い）、14＝袋（色素の帽子と透ける膜。ふちほど光を含んで見える）、15＝まわりの光、16＝糸
+    vec3 lV = normalize(vViewPosition);
+    float lf = abs(dot(normalize(vNormal), lV));
+    float lp = 0.86 + 0.1 * sin(uGaming.y * 2.2) + 0.04 * sin(uGaming.y * 7.3 + 1.0);
+    if (vPart < 13.5) {
+      diffuseColor.rgb = mix(pc * vec3(0.4, 0.78, 1.0), vec3(1.0), pow(lf, 2.2));
+      gameGlow = diffuseColor.rgb * (0.5 + 1.5 * pow(lf, 3.0)) * lp;
+    } else if (vPart < 14.5) {
+      float memb = 1.0 - smoothstep(0.75, 0.97, diffuseColor.a);
+      float rim = pow(1.0 - lf, 2.0);
+      diffuseColor.a = mix(diffuseColor.a, min(0.9, diffuseColor.a + 0.45 * rim), memb);
+      diffuseColor.rgb = mix(diffuseColor.rgb, pc * vec3(0.55, 0.8, 1.0), memb);
+      gameGlow = pc * vec3(0.5, 0.82, 1.0) * (memb * (0.3 + 0.9 * rim) + (1.0 - memb) * 0.12 * rim) * lp;
+    } else if (vPart < 15.5) {
+      if (!gl_FrontFacing) discard;
+      diffuseColor = vec4(pc * vec3(0.5, 0.85, 1.0), pow(lf, 4.0) * 0.2 * lp);
+      gameGlow = pc * vec3(0.5, 0.85, 1.0) * 1.3 * lp;
+    } else {
+      gameGlow = pc * (0.25 + 1.2 * smoothstep(0.55, 0.9, dot(pc, vec3(0.2126, 0.7152, 0.0722)))) * lp;
+    }
+  }
   else if (uGaming.w > 0.0) gameGlow = diffuseColor.rgb * uGaming.w * smoothstep(0.35, 0.8, dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))) * (0.7 + 0.3 * sin(uGaming.y * 1.7 + vModel.x * 40.0 + vModel.y * 23.0));
 // 無限釣り: コスモグッピー（uGaming.x = 2）は、宇宙の模様が尾の方へ流れ、星がまたたく
 } else if (uGaming.x > 1.5) {
@@ -32842,7 +32880,10 @@ var SOFT_FINS = {
 		2,
 		3,
 		4,
-		5
+		5,
+		14,
+		15,
+		16
 	],
 	post: false
 };

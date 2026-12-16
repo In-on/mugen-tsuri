@@ -960,9 +960,68 @@ const rvL = new THREE.DirectionalLight(0xffffff, 2.2); rvL.position.set(2, 3, 4)
 const rvRim = new THREE.DirectionalLight(0xffffff, 3); rvRim.position.set(-3, 1, -3); rvS.add(rvRim);
 const rvC = new THREE.PerspectiveCamera(32, 1, .1, 50); rvC.position.set(0, .1, 2.6);
 let rvFish = null, rvT = 0;
-function resizeRV() { const c = $('fc'); rvR.setSize(c.clientWidth || 1, c.clientHeight || 1, false); rvC.aspect = (c.clientWidth || 1) / (c.clientHeight || 1); rvC.updateProjectionMatrix(); }
+// 釣れた画面の背景：水面から差しこむ光の筋、魚の後ろのにじむ光、漂う粒（ぼけた粒と小さな粒）。色はレア度の色、LR は虹色にゆらぐ
+const bgR = new THREE.WebGLRenderer({ canvas: $('rvbg'), alpha: false, antialias: false });
+bgR.setPixelRatio(Math.min(devicePixelRatio, 2) * .5);
+const bgU = { uRes: { value: new THREE.Vector2(1, 1) }, uT: { value: 0 }, uCol: { value: new THREE.Color() }, uLR: { value: 0 }, uIn: { value: 0 }, uC: { value: new THREE.Vector2(.5, .63) } };
+const bgS = new THREE.Scene(), bgC = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+bgS.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+  uniforms: bgU, depthTest: false, depthWrite: false,
+  vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader: `precision highp float;
+uniform vec2 uRes,uC;uniform float uT,uLR,uIn;uniform vec3 uCol;
+float h1(float n){return fract(sin(n)*43758.5453);}
+vec2 h2(vec2 p){return fract(sin(vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))))*43758.5453);}
+float n1(float x){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(h1(i),h1(i+1.),f);}
+float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=h2(i).x,b=h2(i+vec2(1,0)).x,c=h2(i+vec2(0,1)).x,d=h2(i+1.).x;return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}
+vec3 hue(float h){return clamp(abs(mod(h*6.+vec3(0,4,2),6.)-3.)-1.,0.,1.);}
+float motes(vec2 p,float sc,float sp,float sz,float seed){
+  vec2 q=p*sc+vec2(sin(uT*.2+seed)*.3,uT*sp);vec2 c=floor(q),f=fract(q);float o=0.;
+  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 g=vec2(i,j),r=h2(c+g+seed);
+    if(r.x<.55)continue;
+    vec2 off=g+.5+.35*vec2(sin(uT*.5+r.y*6.28),cos(uT*.4+r.x*6.28))-f;
+    float d=length(off);o+=smoothstep(sz,sz*.15,d)*(.55+.45*sin(uT*(1.+r.y*2.)+r.x*20.));}
+  return o;}
+void main(){
+  vec2 uv=gl_FragCoord.xy/uRes;float asp=uRes.x/uRes.y;
+  vec2 p=(uv-uC)*vec2(asp,1.);float r=length(p);
+  vec3 tint=uCol;
+  if(uLR>.5)tint=mix(vec3(.55,.62,.75),hue(fract(.22*p.x/(r+.25)+.15*p.y+uT*.04)),.42)*.85;
+  vec3 col=mix(vec3(.004,.016,.035),vec3(.02,.06,.1),uv.y);
+  col+=tint*.16*smoothstep(1.3,0.,r);
+  vec2 S=vec2(.12*sin(uT*.11),1.05+.05*sin(uT*.07));vec2 d=p-S;
+  float a=atan(d.x,-d.y),dl=length(d);
+  float sh=smoothstep(.45,.95,n1(a*11.+uT*.18))*.8+smoothstep(.5,1.,n1(a*27.-uT*.25+7.))*.5+smoothstep(.6,1.,n1(a*61.+uT*.4+3.))*.3;
+  sh*=smoothstep(.95,0.,abs(a))*smoothstep(0.,.35,dl)*smoothstep(2.6,.5,dl);
+  sh*=.75+.25*n2(vec2(a*8.,dl*2.-uT*.3));
+  col+=(tint*.55+vec3(.35,.5,.6))*sh*.32;
+  float cs=n2(vec2(uv.x*asp*7.,uv.y*3.+uT*.25))*n2(vec2(uv.x*asp*11.-uT*.2,uv.y*5.));
+  col+=tint*smoothstep(.25,.6,cs)*.08*smoothstep(.55,1.,uv.y);
+  float g=exp(-r*r*4.)*.32+exp(-r*r*18.)*.14;
+  col+=tint*g*(.8+.2*sin(uT*1.3));
+  col+=vec3(1.)*exp(-r*r*40.)*uIn*.8;
+  float aa=atan(p.y,p.x);
+  float br=pow(n1(aa*5.+uT*.08)*n1(aa*13.-uT*.12+4.),1.5);
+  col+=tint*br*exp(-r*2.)*.28*(1.+uIn);
+  vec3 mc=mix(vec3(.75,.88,1.),tint,.35);
+  col+=mc*motes(p,3.,.05,.11,1.)*.07;
+  col+=mc*motes(p,7.,.08,.06,7.)*.12;
+  col+=mc*motes(p,16.,.12,.05,13.)*.22*smoothstep(1.4,.2,r);
+  col*=smoothstep(1.9,.35,length((uv-.5)*vec2(asp,1.)*1.2));
+  col+=(h2(gl_FragCoord.xy).x-.5)/255.;
+  gl_FragColor=vec4(col,1.);
+}`
+})));
+function resizeRV() {
+  const c = $('fc'); rvR.setSize(c.clientWidth || 1, c.clientHeight || 1, false); rvC.aspect = (c.clientWidth || 1) / (c.clientHeight || 1); rvC.updateProjectionMatrix();
+  const b = $('rvbg'); bgR.setSize(b.clientWidth || 1, b.clientHeight || 1, false); bgR.getDrawingBufferSize(bgU.uRes.value);
+  const fr = c.getBoundingClientRect(), rr = $('rv').getBoundingClientRect();   // 光の中心は魚の真ん中
+  bgU.uC.value.set(.5, 1 - (fr.top + fr.height / 2 - rr.top) / (rr.height || 1));
+}
 function renderRV(dt) {
   rvT += dt;
+  bgU.uT.value = rvT + 20; bgU.uIn.value = Math.max(0, 1 - rvT / .9);
+  bgR.render(bgS, bgC);
   if (rvFish) {
     const k = Math.min(rvT / .7, 1), s = eo(k);
     const fit = Math.min(1, rvC.aspect * .8) * 1.15;
@@ -989,6 +1048,7 @@ function reveal(f, isNew, fanfare = true, count = 0) {
     const rv = $('rv');
     rv.setAttribute('style', cvars(rc(f.r), 'rc'));
     rv.classList.toggle('lr', f.r === 'LR');
+    bgU.uCol.value.setRGB(...hx(rc(f.r)).map(v => v / 255)); bgU.uLR.value = f.r === 'LR' ? 1 : 0;
     rv.classList.add('on'); rv.classList.remove('rv-in'); void rv.offsetWidth; rv.classList.add('rv-in');
     resizeRV();
     if (rvFish) rvS.remove(rvFish);
