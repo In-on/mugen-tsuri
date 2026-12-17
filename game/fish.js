@@ -12,9 +12,10 @@ export const RARITY = {
   LR: { c: '#ff5ad0', w: 0.8, star: 5, name: 'レジェンドレア' },
 };
 const ALL_RANKS = ['N', 'R', 'SR', 'UR', 'LR'];
-// true の間は LR の魚を図鑑にも釣りにも出さない（番号は LR が末尾なので変わらない。釣った記録は消さずに残す）
-const HIDE_LR = true;
-export const RANKS = HIDE_LR ? ALL_RANKS.slice(0, 4) : ALL_RANKS;
+export const RANKS = ALL_RANKS;
+// お休み中の魚（図鑑にも釣りにも出さない。番号は末尾にまとめるので、ほかの魚の番号は変わらない。釣った記録は消さずに残す）
+// ここから外して戻すときは、番号がずれるので SAVE_V を上げて OLD_KEYS に今の並びを足す
+const HIDDEN = new Set(['cosmoguppy', 'akebonogoi', 'nijihanekumanomi', 'sakuraerauo', 'shabonuo', 'aobianko']);
 
 // 図鑑の並び: レアリティ順 → 元の並び
 const sortKeys = rOf => DATA.map((d, i) => [d, i]).sort((a, b) => ALL_RANKS.indexOf(rOf(a[0])) - ALL_RANKS.indexOf(rOf(b[0])) || a[1] - b[1]).map(([d]) => d[0]);
@@ -26,14 +27,16 @@ const DROP = new Set(['chibidai', 'kinkanryu', 'suishoukujira', 'kasumiuo']);
 //  v4: LR のキンカンリュウを抜いて詰めた（のちに LR を4種追加）
 //  v5: LR のスイショウクジラとカスミウオを抜いて詰めた
 //  v6: UR にシーラカンスを足した（UR の末尾に入り、うしろの LR の番号が1つずれる。いまの並び）
+//      のちにシーラカンスを LR にした（お休み中の魚を末尾に回すので、番号は v6 のまま）
 const WAS_LR = new Set(['gamingchinanago', 'kuromaguro', 'asianarowana', 'napoleon', 'nishikigoi']);
 const ADDED6 = new Set(['coelacanth']);   // v6 で足した魚（それより前の並びには無い）
 const oldOrder = sortKeys(d => WAS_LR.has(d[0]) ? 'LR' : d[2]).filter(k => !ADDED6.has(k));
 const before6 = sortKeys(d => d[2]).filter(k => !ADDED6.has(k));
 const OLD_KEYS = { 1: oldOrder.filter(k => k !== 'cosmoguppy'), 2: oldOrder.filter(k => !DROP.has(k)), 3: before6.filter(k => k !== 'chibidai'), 4: before6.filter(k => k !== 'chibidai' && k !== 'kinkanryu'), 5: before6.filter(k => !DROP.has(k)) };
 const byKey = Object.fromEntries(DATA.map(d => [d[0], d]));
-const ALL = sortKeys(d => d[2]).filter(k => !DROP.has(k)).map((key, i) => ({ id: i + 1, key, name: byKey[key][1], r: byKey[key][2] }));
-export const FISH = ALL.filter(f => !(HIDE_LR && f.r === 'LR'));
+const order = sortKeys(d => d[2]).filter(k => !DROP.has(k));
+const ALL = [...order.filter(k => !HIDDEN.has(k)), ...order.filter(k => HIDDEN.has(k))].map((key, i) => ({ id: i + 1, key, name: byKey[key][1], r: byKey[key][2] }));
+export const FISH = ALL.filter(f => !HIDDEN.has(f.key));
 const NEW_ID = Object.fromEntries(ALL.map(f => [f.key, f.id]));
 export const SAVE_V = 6;
 export function migrateIds(c, v) {
@@ -100,7 +103,10 @@ export async function buildFish(f, motion = 'swim') {
   return c;
 }
 
+// true の間は、釣れる魚がすべて LR になる。元の確率に戻すときは false にする
+const LR_ALWAYS = true;
 export function rollRarity(min = 'N') {
+  if (LR_ALWAYS) return 'LR';
   const i = RANKS.indexOf(min), from = i < 0 ? RANKS.length - 1 : i, pool = RANKS.slice(from);
   const tot = pool.reduce((a, r) => a + RARITY[r].w, 0);
   let x = Math.random() * tot;
