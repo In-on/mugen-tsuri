@@ -20,7 +20,7 @@ const HIDDEN = new Set(['cosmoguppy', 'akebonogoi', 'nijihanekumanomi', 'sakurae
 // 図鑑の並び: レアリティ順 → 元の並び
 const sortKeys = rOf => DATA.map((d, i) => [d, i]).sort((a, b) => ALL_RANKS.indexOf(rOf(a[0])) - ALL_RANKS.indexOf(rOf(b[0])) || a[1] - b[1]).map(([d]) => d[0]);
 // ぬいぐるみ風の魚は入れない
-const DROP = new Set(['chibidai', 'kinkanryu', 'suishoukujira', 'kasumiuo', 'betta_pink', 'betta_blue']);
+const DROP = new Set(['chibidai', 'kinkanryu', 'suishoukujira', 'kasumiuo', 'betta_pink', 'betta_blue', 'dorado']);
 const DROPPED8 = new Set(['betta_pink', 'betta_blue']);   // v8 で抜いた魚（v7 の並びにはいる）
 // 番号の移り変わり（前の番号で保存された記録は migrateIds で読み替える）
 //  v1: はじめの並び / v2: ぬいぐるみ風の魚を抜いて詰め、コスモグッピーを末尾に追加
@@ -44,15 +44,17 @@ const OLD_KEYS = { 1: oldOrder.filter(k => k !== 'cosmoguppy'), 2: oldOrder.filt
 const byKey = Object.fromEntries(DATA.map(d => [d[0], d]));
 const order = sortKeys(d => d[2]).filter(k => !DROP.has(k));
 const order7 = sortKeys(d => d[2]).filter(k => (!DROP.has(k) || DROPPED8.has(k)) && !ADDED9.has(k));
+const order10 = sortKeys(d => d[2]).filter(k => !DROP.has(k) || k === 'dorado');   // v10 の並び（ドラドがいる）
 const withHiddenLast = ks => [...ks.filter(k => !HIDDEN.has(k)), ...ks.filter(k => HIDDEN.has(k))];
 OLD_KEYS[6] = withHiddenLast(order.filter(k => !ADDED7.has(k)));
 OLD_KEYS[7] = withHiddenLast(order7);
 OLD_KEYS[8] = withHiddenLast(order.filter(k => !ADDED9.has(k)));
-OLD_KEYS[9] = withHiddenLast(order.filter(k => !ADDED10.has(k)));
+OLD_KEYS[9] = withHiddenLast(order10.filter(k => !ADDED10.has(k)));
+OLD_KEYS[10] = withHiddenLast(order10);
 const ALL = withHiddenLast(order).map((key, i) => ({ id: i + 1, key, name: byKey[key][1], r: byKey[key][2] }));
 export const FISH = ALL.filter(f => !HIDDEN.has(f.key));
 const NEW_ID = Object.fromEntries(ALL.map(f => [f.key, f.id]));
-export const SAVE_V = 10;
+export const SAVE_V = 11;
 export function migrateIds(c, v) {
   const keys = OLD_KEYS[v] || OLD_KEYS[1], o = {};
   for (const [id, n] of Object.entries(c)) { const k = keys[id - 1]; if (k && NEW_ID[k]) o[NEW_ID[k]] = n; }
