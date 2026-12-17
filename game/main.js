@@ -1017,6 +1017,22 @@ function resizeRV() {
   const fr = c.getBoundingClientRect(), rr = $('rv').getBoundingClientRect();   // 光の中心は魚の真ん中
   bgU.uC.value.set(.5, 1 - (fr.top + fr.height / 2 - rr.top) / (rr.height || 1));
 }
+// 魚を指（マウス）でなぞって360度回す：横は何周でも、縦は上下から見えるまで
+let rvYaw = 0, rvPitch = 0, rvVel = 0, rvDrag = null, rvMoved = false, rvTouched = false;
+{
+  const fc = $('fc');
+  fc.addEventListener('pointerdown', e => { rvDrag = { x: e.clientX, y: e.clientY, t: performance.now(), d: 0 }; rvMoved = false; rvVel = 0; fc.setPointerCapture(e.pointerId); });
+  fc.addEventListener('pointermove', e => {
+    if (!rvDrag) return;
+    const dx = e.clientX - rvDrag.x, dy = e.clientY - rvDrag.y, now = performance.now(), dt = Math.max(1, now - rvDrag.t) / 1000;
+    rvDrag.d += Math.abs(dx) + Math.abs(dy); if (rvDrag.d > 8) { rvMoved = true; rvTouched = true; }
+    rvYaw += dx * .012; rvPitch = Math.max(-1.45, Math.min(1.45, rvPitch + dy * .01));
+    rvVel = rvVel * .5 + (dx * .012 / dt) * .5;
+    rvDrag.x = e.clientX; rvDrag.y = e.clientY; rvDrag.t = now;
+  });
+  const up = () => { if (rvDrag && performance.now() - rvDrag.t > 80) rvVel = 0; rvDrag = null; };
+  fc.addEventListener('pointerup', up); fc.addEventListener('pointercancel', up);
+}
 function renderRV(dt) {
   rvT += dt;
   bgU.uT.value = rvT + 20; bgU.uIn.value = Math.max(0, 1 - rvT / .9);
@@ -1025,8 +1041,10 @@ function renderRV(dt) {
     const k = Math.min(rvT / .7, 1), s = eo(k);
     const fit = Math.min(1, rvC.aspect * .8) * 1.15;
     rvFish.scale.setScalar(s * fit);
-    rvFish.rotation.y = (1 - s) * 6.3 + Math.sin(rvT * .7) * .45 - .2;
-    rvFish.rotation.x = Math.sin(rvT * .5) * .08;
+    if (!rvDrag) { rvYaw += rvVel * dt; rvVel *= Math.exp(-2.5 * dt); }   // 指を離した後も少し回り続けて止まる
+    const sway = rvTouched ? 0 : 1;                                    // 回したら、ひとりでに揺れるのはやめる
+    rvFish.rotation.y = (1 - s) * 6.3 + (Math.sin(rvT * .7) * .45 - .2) * sway + rvYaw;
+    rvFish.rotation.x = Math.sin(rvT * .5) * .08 * sway + rvPitch;
     rvFish.position.y = Math.sin(rvT * 1.3) * .04;
   }
   rvR.render(rvS, rvC);
@@ -1052,6 +1070,7 @@ function reveal(f, isNew, fanfare = true, count = 0) {
     resizeRV();
     if (rvFish) rvS.remove(rvFish);
     const grp = rvFish = new THREE.Group(); rvS.add(grp); rvT = 0;
+    rvYaw = rvPitch = rvVel = 0; rvDrag = null; rvMoved = rvTouched = false;
     buildFish(f).then(m => grp.add(m)).catch(() => { });
     rv.querySelector('.stars').innerHTML = Array.from({ length: RARITY[f.r].star }, (_, i) => `<i style="animation-delay:${.15 + i * .12}s">★</i>`).join('');
     rv.querySelector('.rk').textContent = f.r;
@@ -1060,7 +1079,7 @@ function reveal(f, isNew, fanfare = true, count = 0) {
     rv.querySelector('.newb').classList.toggle('on', !!isNew);
     if (fanfare) { SFX.fanfare(f.r); sparkles(f.r === 'N' ? 12 : 20 + RANKS.indexOf(f.r) * 14, f.r); if (isNew) setTimeout(SFX.newbie, 1000); }
     let ready = false; setTimeout(() => ready = true, 600);
-    const close = () => { if (!ready) return; rv.removeEventListener('click', close); rv.classList.remove('on'); rvS.remove(rvFish); rvFish = null; res(); };
+    const close = () => { if (rvMoved) { rvMoved = false; return; } if (!ready) return; rv.removeEventListener('click', close); rv.classList.remove('on'); rvS.remove(rvFish); rvFish = null; res(); };
     rv.addEventListener('click', close);
   });
 }

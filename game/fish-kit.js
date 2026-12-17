@@ -527,6 +527,9 @@ var FILES = {
 	betta_pink: "betta_pink", // 無限釣り用（build/fish_model.py：ヒレは前後に波打つ立体）
 	betta_blue: "betta_blue", // 無限釣り用（同上）
 	jinbei: "jinbei", // 無限釣り用（build/fish_model.py：口は閉じ気味で、呼吸で少し開く）
+	nogoi: "nogoi", // 無限釣り用（build/fish_model.py）
+	dorado: "dorado", // 無限釣り用（build/fish_model.py）
+	kahaikinryu: "kahaikinryu", // 無限釣り用（build/fish_model.py）
 	neonrainbow: "neonrainbow",
 	managatsuo: "managatsuo",
 	budai: "budai",
@@ -31860,6 +31863,48 @@ var ALL_SPECIES = [
 		"hoverPitch": 0,
 		"finFlutter": .008,
 		"finFlag": .035,
+		"finMove": 1
+	},
+	{
+		"name": "ノゴイ",
+		"id": "nogoi",
+		"en": "Wild common carp",
+		"lengthCm": [60, 90],
+		"bodyHeight": 0.3,
+		"cruise": 0.25,
+		"burst": 1.6,
+		"glide": .6,
+		"hoverPitch": 0,
+		"finFlutter": 0.006,
+		"finFlag": 0.03,
+		"finMove": 0.9
+	},
+	{
+		"name": "ゴールデンドラド",
+		"id": "dorado",
+		"en": "Golden dorado",
+		"lengthCm": [60, 90],
+		"bodyHeight": 0.24,
+		"cruise": 0.35,
+		"burst": 2.4,
+		"glide": .6,
+		"hoverPitch": 0,
+		"finFlutter": 0.006,
+		"finFlag": 0.03,
+		"finMove": 0.9
+	},
+	{
+		"name": "アジアアロワナ（過背金龍）",
+		"id": "kahaikinryu",
+		"en": "Asian arowana (crossback golden)",
+		"lengthCm": [50, 70],
+		"bodyHeight": 0.25,
+		"cruise": 0.25,
+		"burst": 1.8,
+		"glide": .6,
+		"hoverPitch": 0,
+		"finFlutter": 0.006,
+		"finFlag": 0.035,
 		"finMove": 1
 	},
 	{

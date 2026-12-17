@@ -31,11 +31,13 @@ const DROPPED8 = new Set(['betta_pink', 'betta_blue']);   // v8 で抜いた魚�
 //      のちにシーラカンスを LR にした（お休み中の魚を末尾に回すので、番号は v6 のまま）
 //  v7: LR にベタ2種を足した（シーラカンスのうしろに入り、お休み中の魚の番号が2つずれる）
 //  v8: ベタ2種を抜いた（番号は v6 と同じに戻る）
-//  v9: LR にジンベエザメを足した（シーラカンスのうしろに入り、お休み中の魚の番号が1つずれる。いまの並び）
+//  v9: LR にジンベエザメを足した（シーラカンスのうしろに入り、お休み中の魚の番号が1つずれる）
+//  v10: LR にノゴイ・ゴールデンドラド・過背金龍を足した（ジンベエザメのうしろに入り、お休み中の魚の番号が3つずれる。いまの並び）
 const WAS_LR = new Set(['gamingchinanago', 'kuromaguro', 'asianarowana', 'napoleon', 'nishikigoi']);
-const ADDED6 = new Set(['coelacanth', 'betta_pink', 'betta_blue', 'jinbei']);   // v6 から後に足した魚（v5 までの並びには無い）
-const ADDED7 = new Set(['betta_pink', 'betta_blue', 'jinbei']);
-const ADDED9 = new Set(['jinbei']);
+const ADDED6 = new Set(['coelacanth', 'betta_pink', 'betta_blue', 'jinbei', 'nogoi', 'dorado', 'kahaikinryu']);   // v6 から後に足した魚（v5 までの並びには無い）
+const ADDED10 = new Set(['nogoi', 'dorado', 'kahaikinryu']);
+const ADDED7 = new Set(['betta_pink', 'betta_blue', 'jinbei', ...ADDED10]);
+const ADDED9 = new Set(['jinbei', ...ADDED10]);
 const oldOrder = sortKeys(d => WAS_LR.has(d[0]) ? 'LR' : d[2]).filter(k => !ADDED6.has(k));
 const before6 = sortKeys(d => d[2]).filter(k => !ADDED6.has(k));
 const OLD_KEYS = { 1: oldOrder.filter(k => k !== 'cosmoguppy'), 2: oldOrder.filter(k => !DROP.has(k)), 3: before6.filter(k => k !== 'chibidai'), 4: before6.filter(k => k !== 'chibidai' && k !== 'kinkanryu'), 5: before6.filter(k => !DROP.has(k)) };
@@ -46,10 +48,11 @@ const withHiddenLast = ks => [...ks.filter(k => !HIDDEN.has(k)), ...ks.filter(k 
 OLD_KEYS[6] = withHiddenLast(order.filter(k => !ADDED7.has(k)));
 OLD_KEYS[7] = withHiddenLast(order7);
 OLD_KEYS[8] = withHiddenLast(order.filter(k => !ADDED9.has(k)));
+OLD_KEYS[9] = withHiddenLast(order.filter(k => !ADDED10.has(k)));
 const ALL = withHiddenLast(order).map((key, i) => ({ id: i + 1, key, name: byKey[key][1], r: byKey[key][2] }));
 export const FISH = ALL.filter(f => !HIDDEN.has(f.key));
 const NEW_ID = Object.fromEntries(ALL.map(f => [f.key, f.id]));
-export const SAVE_V = 9;
+export const SAVE_V = 10;
 export function migrateIds(c, v) {
   const keys = OLD_KEYS[v] || OLD_KEYS[1], o = {};
   for (const [id, n] of Object.entries(c)) { const k = keys[id - 1]; if (k && NEW_ID[k]) o[NEW_ID[k]] = n; }
