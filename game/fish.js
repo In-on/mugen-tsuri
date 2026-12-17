@@ -11,10 +11,13 @@ export const RARITY = {
   UR: { c: '#ffc531', w: 4.2, star: 4, name: 'ウルトラレア' },
   LR: { c: '#ff5ad0', w: 0.8, star: 5, name: 'レジェンドレア' },
 };
-export const RANKS = ['N', 'R', 'SR', 'UR', 'LR'];
+const ALL_RANKS = ['N', 'R', 'SR', 'UR', 'LR'];
+// true の間は LR の魚を図鑑にも釣りにも出さない（番号は LR が末尾なので変わらない。釣った記録は消さずに残す）
+const HIDE_LR = true;
+export const RANKS = HIDE_LR ? ALL_RANKS.slice(0, 4) : ALL_RANKS;
 
 // 図鑑の並び: レアリティ順 → 元の並び
-const sortKeys = rOf => DATA.map((d, i) => [d, i]).sort((a, b) => RANKS.indexOf(rOf(a[0])) - RANKS.indexOf(rOf(b[0])) || a[1] - b[1]).map(([d]) => d[0]);
+const sortKeys = rOf => DATA.map((d, i) => [d, i]).sort((a, b) => ALL_RANKS.indexOf(rOf(a[0])) - ALL_RANKS.indexOf(rOf(b[0])) || a[1] - b[1]).map(([d]) => d[0]);
 // ぬいぐるみ風の魚は入れない
 const DROP = new Set(['chibidai', 'kinkanryu', 'suishoukujira', 'kasumiuo']);
 // 番号の移り変わり（前の番号で保存された記録は migrateIds で読み替える）
@@ -26,8 +29,9 @@ const WAS_LR = new Set(['gamingchinanago', 'kuromaguro', 'asianarowana', 'napole
 const oldOrder = sortKeys(d => WAS_LR.has(d[0]) ? 'LR' : d[2]);
 const OLD_KEYS = { 1: oldOrder.filter(k => k !== 'cosmoguppy'), 2: oldOrder.filter(k => !DROP.has(k)), 3: sortKeys(d => d[2]).filter(k => k !== 'chibidai'), 4: sortKeys(d => d[2]).filter(k => k !== 'chibidai' && k !== 'kinkanryu') };
 const byKey = Object.fromEntries(DATA.map(d => [d[0], d]));
-export const FISH = sortKeys(d => d[2]).filter(k => !DROP.has(k)).map((key, i) => ({ id: i + 1, key, name: byKey[key][1], r: byKey[key][2] }));
-const NEW_ID = Object.fromEntries(FISH.map(f => [f.key, f.id]));
+const ALL = sortKeys(d => d[2]).filter(k => !DROP.has(k)).map((key, i) => ({ id: i + 1, key, name: byKey[key][1], r: byKey[key][2] }));
+export const FISH = ALL.filter(f => !(HIDE_LR && f.r === 'LR'));
+const NEW_ID = Object.fromEntries(ALL.map(f => [f.key, f.id]));
 export const SAVE_V = 5;
 export function migrateIds(c, v) {
   const keys = OLD_KEYS[v] || OLD_KEYS[1], o = {};
@@ -93,11 +97,8 @@ export async function buildFish(f, motion = 'swim') {
   return c;
 }
 
-// true の間は、釣れる魚がすべて LR（コスモグッピー）になる。元の確率に戻すときは false にする
-const LR_ALWAYS = true;
 export function rollRarity(min = 'N') {
-  if (LR_ALWAYS) return 'LR';
-  const from = RANKS.indexOf(min), pool = RANKS.slice(from);
+  const i = RANKS.indexOf(min), from = i < 0 ? RANKS.length - 1 : i, pool = RANKS.slice(from);
   const tot = pool.reduce((a, r) => a + RARITY[r].w, 0);
   let x = Math.random() * tot;
   for (const r of pool) { x -= RARITY[r].w; if (x <= 0) return r; }
