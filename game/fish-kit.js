@@ -523,6 +523,7 @@ var FILES = {
 	sakuraerauo: "sakuraerauo", // 無限釣り用（build/fish_model.py）
 	shabonuo: "shabonuo", // 無限釣り用（build/fish_model.py）
 	aobianko: "aobianko", // 無限釣り用（build/fish_model.py）
+	coelacanth: "coelacanth", // 無限釣り用（build/fish_model.py：写真のような絵の表面をそのまま使う）
 	neonrainbow: "neonrainbow",
 	managatsuo: "managatsuo",
 	budai: "budai",
@@ -31825,6 +31826,20 @@ var ALL_SPECIES = [
 		"cruise": .5,
 		"burst": 2.5,
 		"glide": .3,
+		"hoverPitch": 0,
+		"finFlutter": .008,
+		"finFlag": .035,
+		"finMove": 1
+	},
+	{
+		"name": "シーラカンス",
+		"id": "coelacanth",
+		"en": "Coelacanth",
+		"lengthCm": [120, 200],
+		"bodyHeight": .22,
+		"cruise": .25,
+		"burst": 1.5,
+		"glide": .5,
 		"hoverPitch": 0,
 		"finFlutter": .008,
 		"finFlag": .035,

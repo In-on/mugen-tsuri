@@ -59,6 +59,22 @@ MODELS = {
         fins=[dict(kind='mid', poly=[(575, 182), (600, 125), (640, 85), (680, 78), (720, 96), (760, 110), (808, 102), (798, 122), (760, 150), (720, 180), (700, 212), (650, 196)]),
               dict(kind='mid', poly=[(838, 282), (862, 222), (900, 172), (950, 160), (990, 196), (1000, 260), (988, 320), (962, 360), (952, 400), (900, 410), (862, 380), (842, 320)]),
               dict(kind='pect', root=(592, 286), poly=[(588, 272), (615, 262), (640, 274), (642, 310), (626, 332), (600, 326), (590, 300)])]),
+    # ---- 写真のような絵から（キットの魚と同じく、表面は絵をそのまま使う） ----
+    'coelacanth': dict(name='シーラカンス', src='ref/coelacanth.jpg', crop=(540, 160, 1774, 720), length=1.6, width=(.78, .3),
+        style='photo', soft=.5, fill_blur=.5, fill_shift=[(0, -70), (160, -30), (-160, -30), (0, -130), (220, -60), (-220, -60), (300, -90), (-300, -90)], eye=(659, 435, 21), eye_clear=1.5, pupil=.55, iris=((25, 30, 32), (115, 125, 112)),
+        body=[(558, 492), (565, 462), (578, 445), (617, 406), (694, 368), (771, 345), (848, 325), (925, 314), (1002, 310), (1078, 314), (1155, 325),
+              (1210, 342), (1254, 348), (1300, 362), (1362, 383), (1430, 384), (1500, 380), (1550, 372), (1572, 400), (1576, 470), (1560, 540),
+              (1500, 548), (1420, 550), (1354, 545), (1292, 568), (1230, 585), (1177, 597), (1110, 595), (1000, 600), (900, 598), (809, 587),
+              (732, 564), (655, 545), (600, 528), (578, 521), (562, 505)],
+        erase=[[(846, 598), (900, 596), (935, 612), (968, 640), (970, 705), (846, 705)]],
+        fins=[dict(kind='mid', poly=[(955, 312), (985, 265), (1020, 225), (1060, 195), (1095, 178), (1115, 185), (1128, 215), (1140, 250), (1140, 290), (1132, 322), (1050, 318)]),
+              dict(kind='mid', poly=[(1250, 348), (1269, 325), (1300, 290), (1331, 262), (1392, 233), (1454, 225), (1492, 245), (1495, 285), (1462, 333), (1408, 368), (1362, 385), (1300, 368)]),
+              dict(kind='mid', poly=[(1500, 380), (1562, 352), (1638, 333), (1700, 345), (1738, 371), (1756, 429), (1752, 483), (1731, 545), (1685, 587), (1631, 610),
+                                     (1592, 602), (1531, 575), (1485, 548), (1480, 460)]),
+              dict(kind='mid', poly=[(1340, 548), (1354, 545), (1423, 552), (1462, 583), (1485, 629), (1477, 664), (1438, 660), (1392, 637), (1362, 598)]),
+              dict(kind='pect', root=(886, 545), poly=[(868, 528), (920, 510), (975, 515), (1025, 545), (1060, 590), (1080, 640), (1085, 680), (1060, 697),
+                                                       (1020, 690), (970, 662), (920, 627), (885, 592), (868, 560)]),
+              dict(kind='pair', root=(1125, 596), poly=[(1108, 591), (1177, 602), (1254, 629), (1296, 668), (1292, 698), (1254, 703), (1200, 684), (1146, 645), (1115, 612)])]),
     'aobianko': dict(name='アオビアンコウ', src='ref/sheet4.jpg', crop=(1440, 30, 2030, 436), length=.6, width=(.95, .42),
         front_grow=6, snout_blur=10, style='deep', scale=11, eye=(1528, 261, 18), eye_clear=1.7, pupil=.5, iris=((70, 35, 15), (175, 115, 60)), rays=9, glow=.9,
         body=[(1455, 290), (1460, 255), (1480, 225), (1510, 200), (1560, 180), (1620, 175), (1680, 180), (1740, 200), (1790, 228), (1830, 248),
@@ -168,6 +184,19 @@ def fin_texture(C, M, rx, ry, q, cfg, rng):
     return np.dstack([np.clip(col, 0, 255), np.clip(A, 0, 1) * 255]), rmax
 
 
+def fin_photo(C, M, rx, ry, q, cfg):
+    """写真のヒレ（キットの魚と同じく、写真の切り抜きをそのまま使う）：筋は写真のまま。先とふちだけ少し透かす"""
+    Cq = np.stack([ndimage.zoom(C[..., c], q, order=3) for c in range(3)], -1)
+    Mq = ndimage.zoom(M.astype(float), q, order=1) > .5
+    yy, xx = np.mgrid[0:Mq.shape[0], 0:Mq.shape[1]]
+    rr = np.hypot((xx + .5) / q - .5 - rx, (yy + .5) / q - .5 - ry)
+    rmax = rr[Mq].max(); t = rr / rmax
+    ed = ndimage.distance_transform_edt(Mq) / q
+    fa_ = cfg.get('fin_alpha', .97)
+    A = fa_ * (1 - .16 * smoothstep(.6, 1.02, t)) * np.clip((ed - .3) / 1.6, 0, 1)
+    return np.dstack([np.clip(Cq, 0, 255), np.clip(A, 0, 1) * 255]), rmax
+
+
 def build_model(key, cfg):
     rng = np.random.default_rng(sum(map(ord, key)))
     img = Image.open(os.path.join(HERE, cfg['src'])).convert('RGB')
@@ -233,8 +262,17 @@ def build_model(key, cfg):
         _, (iy, ix) = ndimage.distance_transform_edt(~known, return_indices=True)
         f = ref[iy, ix]
         fb = np.stack([ndimage.gaussian_filter(f[..., c], sig) for c in range(3)], -1)
+        if cfg.get('fill_shift'):                 # 写真の魚：隠れた所は、少し離れた所の肌をそのまま写して埋める（模様と肌理を残す）
+            todo = ~known
+            for dx, dy in cfg['fill_shift']:
+                sy, sx = np.clip(yy + dy, 0, H - 1), np.clip(xx + dx, 0, W - 1)
+                ok = todo & known[sy, sx]
+                fb[ok] = ref[sy[ok], sx[ok]]; todo &= ~ok
+            dk = ndimage.distance_transform_edt(~known)
+            w = smoothstep(0, 4, dk)[..., None]
+            return np.where(known[..., None], ref, f * (1 - w) + fb * w)
         out = np.where(known[..., None], ref, fb)
-        return np.stack([ndimage.gaussian_filter(out[..., c], 1.6) for c in range(3)], -1)
+        return np.stack([ndimage.gaussian_filter(out[..., c], cfg.get('fill_blur', 1.6)) for c in range(3)], -1)
     ex, ey, er = cfg['eye']; ex -= X0; ey -= Y0
     eye_m = (xx - ex) ** 2 + (yy - ey) ** 2 < (er * cfg.get('eye_clear', 2.4)) ** 2
 
@@ -378,8 +416,9 @@ def build_model(key, cfg):
         if known.sum() < 50: known = M & ~goldd
         _, (iy, ix) = ndimage.distance_transform_edt(~known, return_indices=True)
         Cf = ref[iy, ix]
-        Cf = np.stack([ndimage.gaussian_filter(Cf[..., c], 2.2) for c in range(3)], -1)
-        Cf = np.clip(Cf.mean(2, keepdims=True) + (Cf - Cf.mean(2, keepdims=True)) * 1.12, 0, 255)   # ヒレは色をほんの少し濃く
+        if st != 'photo':
+            Cf = np.stack([ndimage.gaussian_filter(Cf[..., c], 2.2) for c in range(3)], -1)
+            Cf = np.clip(Cf.mean(2, keepdims=True) + (Cf - Cf.mean(2, keepdims=True)) * 1.12, 0, 255)   # ヒレは色をほんの少し濃く
         if 'root' in f: Rx, Ry = f['root'][0] - X0, f['root'][1] - Y0
         else:
             near = M & ndimage.binary_dilation(body, iterations=3)
@@ -390,7 +429,8 @@ def build_model(key, cfg):
         y0, y1 = max(ys.min() - G - 4, 0), min(ys.max() + G + 5, H)
         sl = (slice(y0, y1), slice(x0, x1))
         f.update(R=(Rx, Ry), box=(x0, y0, x1, y1), q=FQ)
-        f['img'], f['rmax'] = fin_texture(Cf[sl], M[sl], Rx - x0, Ry - y0, FQ, cfg, rng)
+        if st == 'photo': f['img'], f['rmax'] = fin_photo(Cf[sl], M[sl], Rx - x0, Ry - y0, FQ, cfg)
+        else: f['img'], f['rmax'] = fin_texture(Cf[sl], M[sl], Rx - x0, Ry - y0, FQ, cfg, rng)
 
     # 目のテクスチャ
     ES = 128
@@ -768,7 +808,7 @@ def build_model(key, cfg):
     fin = np.array(fin, np.float32); piv = np.array(piv, np.float32)
     idx = np.array(idx, np.uint32 if len(pos) > 65535 else np.uint16)
     swim = {'snout': LEN / 2, 'length': LEN, 'lambda': 1, 'freq': 2.4, 'amp': .72, 'env': [.015, -.07, .16], 'flat': False,
-            'name': cfg['name'], 'photo': [837.5, 461.54, 31660], 'crafted': True, 'maker': 'fish_model'}   # 描き直したテクスチャなので、色の濃さを戻す補正はしない
+            'name': cfg['name'], 'photo': [837.5, 461.54, 31660], 'crafted': True, 'maker': 'fish_photo' if cfg['style'] == 'photo' else 'fish_model'}   # 描き直したテクスチャなので、色の濃さを戻す補正はしない
     if cfg.get('lure'): swim['lure'] = swim_lure            # 竿の付け根（fish-kit.js の uLure：ここを軸に揺れる）
     if cfg.get('glow'): swim['glow'] = cfg['glow']          # 明るい所が少し光る（fish-kit.js の uGaming.w）
     swim.update(cfg.get('swim', {}))
