@@ -85,6 +85,11 @@ MODELS = {
               (1500, 548), (1420, 550), (1354, 545), (1292, 568), (1230, 585), (1177, 597), (1110, 595), (1000, 600), (900, 598), (809, 587),
               (732, 564), (655, 545), (600, 528), (578, 521), (562, 505)],
         erase=[[(846, 598), (900, 596), (935, 612), (968, 640), (970, 705), (846, 705)]],
+        mouth=dict(lip=[(556, 478), (580, 484), (610, 490), (630, 495), (645, 500)], joint=(652, 503)),
+        gill_cover=dict(hinge=[(790, 360), (815, 393), (832, 430), (836, 470), (828, 505), (805, 537)],
+                        edge=[(812, 362), (850, 378), (884, 400), (906, 430), (916, 462), (916, 492), (903, 516), (870, 535), (830, 545)],
+                        poly=[(790, 360), (815, 393), (832, 430), (836, 470), (828, 505), (805, 537), (830, 545), (870, 535), (903, 516), (916, 492),
+                              (916, 462), (906, 430), (884, 400), (850, 378), (812, 362)]),
         fins=[dict(kind='mid', poly=[(955, 312), (985, 265), (1020, 225), (1060, 195), (1095, 178), (1115, 185), (1128, 215), (1140, 250), (1140, 290), (1132, 322), (1050, 318)]),
               dict(kind='mid', poly=[(1250, 348), (1269, 325), (1300, 290), (1331, 262), (1392, 233), (1454, 225), (1492, 245), (1495, 285), (1462, 333), (1408, 368), (1362, 385), (1300, 368)]),
               dict(kind='mid', poly=[(1500, 380), (1562, 352), (1638, 333), (1700, 345), (1738, 371), (1756, 429), (1752, 483), (1731, 545), (1685, 587), (1631, 610),
@@ -539,14 +544,38 @@ def build_model(key, cfg):
         fc = fc * (1 - .08 * ((.5 + .5 * np.cos(2 * np.pi * fv * 9)) ** 6))[..., None]
         extra['fil'] = np.dstack([np.clip(fc, 0, 255), (.75 - .4 * fv) * 255])
 
+    # ---------- エラぶた（開くと下の赤いえらが見える）：ふたの肌は別に写し、下の体にはえらを描く ----------
+    gcv = cfg.get('gill_cover')
+    if gcv:
+        m = Image.new('L', (W, H), 0); ImageDraw.Draw(m).polygon([(x - X0, y - Y0) for x, y in gcv['poly']], fill=255)
+        Mg = np.asarray(m) > 0
+        hl = Image.new('L', (W, H), 0); ImageDraw.Draw(hl).line([(x - X0, y - Y0) for x, y in gcv['hinge']], fill=255, width=3)
+        Dg = ndimage.distance_transform_edt(np.asarray(hl) == 0)          # 付け根（前のふち）からの距離 px
+        Dmax = float(Dg[Mg].max())
+        PYg = zc[None, :] - np.cos(aa)[:, None] * hz[None, :]              # 体の輪と同じ対応（テクスチャの行 = 輪の角度）
+        inside = ndimage.map_coordinates(ndimage.binary_dilation(Mg, iterations=6).astype(float), [PYg, PX], order=0, mode='constant') > .5
+        rr_, cc_ = np.where(inside)
+        gr0, gr1, gc0, gc1 = max(rr_.min() - 4, 0), min(rr_.max() + 5, TH), max(cc_.min() - 4, 0), min(cc_.max() + 5, TW)
+        ga_ = ndimage.map_coordinates(ndimage.gaussian_filter(Mg.astype(float), 1.), [PYg, PX], order=1, mode='constant')   # ふたの形は透明度で切る（ふちが滑らかに）
+        extra['gcover'] = np.dstack([tex[gr0:gr1, gc0:gc1].copy(), np.clip(ga_[gr0:gr1, gc0:gc1] * 255, 0, 255)])
+        # えら：ふたの後ろ寄りの下だけ。暗い赤に細い鰓弁の筋
+        wr = ndimage.binary_erosion(Mg, iterations=6) * smoothstep(.3 * Dmax, .7 * Dmax, Dg)   # ふちから少し内側だけ（閉じた時にすき間から赤が見えない）
+        wr = ndimage.gaussian_filter(wr.astype(float), 2)
+        fil_ = .5 + .5 * np.sin(yy * 1.9 + 2.5 * np.sin(xx * .07))
+        gcol = np.array([118, 22, 30.])[None, None] * (.55 + .5 * fil_[..., None]) * (.6 + .4 * smoothstep(0, Dmax, Dg))[..., None]
+        wt = ndimage.map_coordinates(wr, [PYg, PX], order=1, mode='constant')[..., None]
+        gt = np.stack([ndimage.map_coordinates(gcol[..., c], [PYg, PX], order=1, mode='nearest') for c in range(3)], -1)
+        tex = tex * (1 - wt) + gt * wt
+
     # ---------- アトラスに並べる（上：体、下：ヒレ・目・金） ----------
     AW, AH = 2048, 2048
     atlas = np.zeros((AH, AW, 4)); atlas[:TH, :TW, :3] = tex; atlas[:TH, :TW, 3] = 255
     sc = 1.0
     while True:
         place = {}; x = 4; y = TH + 4; rowh = 0; fits = True
-        boxes = sorted([(int(f['img'].shape[1] * sc) + 6, int(f['img'].shape[0] * sc) + 6, i) for i, f in enumerate(items)], key=lambda b: -b[1])
-        for w, h, i in boxes + [(e.shape[1] + 8, e.shape[0] + 8, k) for k, e in extra.items()]:
+        boxes = sorted([(int(f['img'].shape[1] * sc) + 6, int(f['img'].shape[0] * sc) + 6, i) for i, f in enumerate(items)]
+                       + [(e.shape[1] + 8, e.shape[0] + 8, k) for k, e in extra.items() if k == 'gcover'], key=lambda b: -b[1])
+        for w, h, i in boxes + [(e.shape[1] + 8, e.shape[0] + 8, k) for k, e in extra.items() if k != 'gcover']:
             if x + w > AW: x = 4; y += rowh; rowh = 0
             if y + h > AH: fits = False; break
             place[i] = (x, y); x += w; rowh = max(rowh, h)
@@ -573,25 +602,59 @@ def build_model(key, cfg):
         pos.append(p); nor.append(nn); uv.append(t); fin.append(f); piv.append(pv); return len(pos) - 1
 
     NU, NV = 110, 44
-    rows = []
+    mo = cfg.get('mouth')                           # 口：唇の線で上下に切り、下あごは口の角を軸に開く（中は体の裏が暗く見えて空洞になる）
+    jL = NV // 4; lowerJ = set()
+    if mo:
+        lx = np.array([p[0] - X0 for p in mo['lip']], float); ly = np.array([p[1] - Y0 for p in mo['lip']], float)
+        xcor = lx.max()
+        def lipA(px):
+            zc_, hz_ = at(px); return float(np.arccos(np.clip((zc_ - np.interp(px, lx, ly)) / hz_, -.9, .9)))
+        jL = int(round(lipA((lx.min() + xcor) / 2) / (2 * np.pi) * NV))
+        lowerJ = set(range(jL + 1, NV - jL))
+    def ring_angles(px):
+        U = [2 * np.pi * j / NV for j in range(NV)]
+        if not mo or px > xcor + 30: return U
+        A0 = 2 * np.pi * jL / NV
+        A = lipA(min(px, xcor)); A = A + (A0 - A) * smoothstep(xcor, xcor + 30, px)
+        half = [A * j / jL if j <= jL else A + (np.pi - A) * (j - jL) / (NV // 2 - jL) for j in range(NV // 2 + 1)]
+        return [half[j] if j <= NV // 2 else 2 * np.pi - half[NV - j] for j in range(NV)]
+    rows = []; rowsL = []; jawv = {}
     for i in range(NU + 1):
         t = i / NU; px = bx0 + (bx1 - bx0) * t
         zc_, hz_ = at(px); k = kf(px)
         if i == 0: hz_ *= .2
-        ring = []
-        for j in range(NV):
-            a = 2 * np.pi * j / NV; c, s = np.cos(a), np.sin(a)
+        ring = []; ringL = {}
+        cut = bool(mo) and px < xcor
+        jw = float(smoothstep(mo['joint'][0] - X0 + 10, mo['joint'][0] - X0 - 10, px)) if mo else 0.
+        for j, a in enumerate(ring_angles(px)):
+            c, s = np.cos(a), np.sin(a)
             v = a / np.pi if a <= np.pi else (2 * np.pi - a) / np.pi
-            ring.append(vert(P(px, zc_ - c * hz_, s * hz_ * k * (1 - .06 * c) * S), [0, 0, 0], [t * TW / AW, v * TH / AH], [0, 0, 0]))
-        rows.append(ring)
+            mk = lambda: vert(P(px, zc_ - c * hz_, s * hz_ * k * (1 - .06 * c) * S), [0, 0, 0], [t * TW / AW, v * TH / AH], [0, 0, 0])
+            ring.append(mk())
+            if j in lowerJ and jw > 0: jawv[ring[-1]] = jw
+            if cut and j in (jL, NV - jL):
+                ringL[j] = mk(); jawv[ringL[j]] = jw
+        rows.append(ring); rowsL.append(ringL)
+    def Lv(i, j): return rowsL[i].get(j, rows[i][j])
     for i in range(NU):
         for j in range(NV):
-            a, b = rows[i][j], rows[i][(j + 1) % NV]; c, d = rows[i + 1][j], rows[i + 1][(j + 1) % NV]
+            j1 = (j + 1) % NV
+            if mo and jL <= j < NV - jL:
+                a, b, c, d = Lv(i, j), Lv(i, j1), Lv(i + 1, j), Lv(i + 1, j1)
+            else:
+                a, b = rows[i][j], rows[i][j1]; c, d = rows[i + 1][j], rows[i + 1][j1]
             idx += [a, c, b, b, c, d]
     for ring, frontcap in ((rows[0], True), (rows[-1], False)):
         cen = vert(np.mean([pos[q] for q in ring], 0).tolist(), [0, 0, 0], np.mean([uv[q] for q in ring], 0).tolist(), [0, 0, 0])
+        cenL = cen
+        if frontcap and mo:
+            cenL = vert(list(pos[cen]), [0, 0, 0], list(uv[cen]), [0, 0, 0]); jawv[cenL] = 1.
         for j in range(NV):
-            idx += [cen, ring[j], ring[(j + 1) % NV]] if frontcap else [cen, ring[(j + 1) % NV], ring[j]]
+            if frontcap:
+                lo_ = mo and jL <= j < NV - jL
+                idx += [cenL, Lv(0, j), Lv(0, (j + 1) % NV)] if lo_ else [cen, ring[j], ring[(j + 1) % NV]]
+            else:
+                idx += [cen, ring[(j + 1) % NV], ring[j]]
     nb_ = len(pos)
     Pp = np.array(pos); Ii = np.array(idx).reshape(-1, 3)            # 体の法線は面から求める
     fnv = np.cross(Pp[Ii[:, 1]] - Pp[Ii[:, 0]], Pp[Ii[:, 2]] - Pp[Ii[:, 0]])
@@ -662,6 +725,30 @@ def build_model(key, cfg):
             h, gx, gy = ruf(f, px, py)
             return P(px, py, sd * (zf + h * S)), rnorm(gx, gy, sd), fw, (pv[0], -pv[2], pv[1])
         plate(f, place_f, part, (1, -1))
+
+    if gcv:
+        sl = slot['gcover']; off = .0025 * LEN
+        Mgd = ndimage.binary_dilation(Mg, iterations=4)
+        ys, xs = np.where(Mgd); Gg = 6
+        for side in (1, -1):
+            vid = {}
+            def gv(ix, iy):
+                if (ix, iy) not in vid:
+                    px = float(min(ix * Gg, W - 1)); py = float(min(iy * Gg, H - 1))
+                    f0 = lambda x_, y_: float(surf(x_, y_)) * S
+                    fx = -(f0(px + 1, py) - f0(px - 1, py)) / 2 / S; fy = -(f0(px, py + 1) - f0(px, py - 1)) / 2 / S
+                    nn = np.array([-fx, -fy, side]); nn /= np.linalg.norm(nn)
+                    zc_, hz_ = at(px)
+                    col_ = (px - bx0) / (bx1 - bx0) * TW; row_ = np.arccos(np.clip((zc_ - py) / hz_, -1, 1)) / np.pi * TH
+                    u_ = (sl[0] + np.clip(col_ - gc0, 0, gc1 - gc0 - 1)) / AW; v_ = (sl[1] + np.clip(row_ - gr0, 0, gr1 - gr0 - 1)) / AH
+                    p = np.array(P(px, py, side * f0(px, py))) + nn * off
+                    vid[(ix, iy)] = vert(p.tolist(), nn.tolist(), [float(u_), float(v_)], [7, float(Dg[int(py), int(px)] * S), 0])
+                return vid[(ix, iy)]
+            for iy in range(ys.min() // Gg, ys.max() // Gg + 1):
+                for ix in range(xs.min() // Gg, xs.max() // Gg + 1):
+                    if not Mgd[iy * Gg:(iy + 1) * Gg, ix * Gg:(ix + 1) * Gg].any(): continue
+                    a, b, c, d = gv(ix, iy), gv(ix + 1, iy), gv(ix, iy + 1), gv(ix + 1, iy + 1)
+                    idx.extend([a, c, b, b, c, d] if side > 0 else [a, b, c, b, d, c])
 
     # 目（立体のふくらみ）
     erm = er * 1.08 * S
@@ -856,7 +943,17 @@ def build_model(key, cfg):
     if cfg.get('lure'): swim['lure'] = swim_lure            # 竿の付け根（fish-kit.js の uLure：ここを軸に揺れる）
     if cfg.get('glow'): swim['glow'] = cfg['glow']          # 明るい所が少し光る（fish-kit.js の uGaming.w）
     swim.update(cfg.get('swim', {}))
-    out = write_glb(key, swim, pos, nor, uv, fin, piv, idx, atlas_img)
+    jaw = None
+    if mo:
+        jx, jy, _ = P(mo['joint'][0] - X0, mo['joint'][1] - Y0)
+        swim['mouth'] = {'joint': [jx, jy], 'close': 0, 'upperPivot': [jx, jy], 'upperClose': 0, 'photoClose': 0}
+        jaw = np.zeros((len(pos), 2), np.float32)
+        for q, w_ in jawv.items(): jaw[q, 0] = w_
+    if gcv:                                         # エラぶた（fish-kit.js：swim.gill があると呼吸に合わせて uGill で開く）
+        def gl_(pts): return [[P(x - X0, y - Y0)[1], P(x - X0, y - Y0)[0]] for x, y in pts]
+        swim['gill'] = {'edge': gl_(gcv['edge']), 'hinge': gl_(gcv['hinge']),
+                        'top': max(P(0, y - Y0)[1] for _, y in gcv['poly']), 'bottom': min(P(0, y - Y0)[1] for _, y in gcv['poly'])}
+    out = write_glb(key, swim, pos, nor, uv, fin, piv, idx, atlas_img, jaw)
     render_thumb(pos, nor, uv, idx, atlas_img, os.path.join(OUT_THUMB, key + '.webp'))
     if DBG:
         os.makedirs(DBG, exist_ok=True)

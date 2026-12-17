@@ -26,7 +26,7 @@ FISHES = {
 }
 
 
-def write_glb(key, swim, pos, nor, uv, fin, piv, idx, atlas_img):
+def write_glb(key, swim, pos, nor, uv, fin, piv, idx, atlas_img, jaw=None):
     """Fish Kit の形（_FIN・_PIV・位置・法線・UV と、1枚のテクスチャ）で glb を書き出す"""
     buf = io.BytesIO(); views = []; accs = []
     def add(arr, target=None, typ=None, ctype=5126, minmax=False):
@@ -42,13 +42,15 @@ def write_glb(key, swim, pos, nor, uv, fin, piv, idx, atlas_img):
     aF = add(fin, 34962, 'VEC3'); aP = add(piv, 34962, 'VEC3')
     aX = add(pos, 34962, 'VEC3', minmax=True); aN = add(nor, 34962, 'VEC3'); aU = add(uv, 34962, 'VEC2')
     aI = add(idx, 34963, 'SCALAR', 5125 if idx.dtype == np.uint32 else 5123)
+    attrs = {'_FIN': aF, '_PIV': aP, 'POSITION': aX, 'NORMAL': aN, 'TEXCOORD_0': aU}
+    if jaw is not None: attrs['_JAW'] = add(np.asarray(jaw, np.float32), 34962, 'VEC2')   # 下あごの重み（fish-kit.js の jaw）
     wb = io.BytesIO(); atlas_img.save(wb, 'WEBP', quality=90, method=6)
     vImg = add(np.frombuffer(wb.getvalue(), np.uint8))
     while buf.tell() % 4: buf.write(b'\0')
     j = {'asset': {'version': '2.0', 'generator': 'mugen-tsuri make_fish.py'},
          'scene': 0, 'scenes': [{'nodes': [0]}],
          'nodes': [{'mesh': 0, 'name': key, 'extras': {'swim': swim}}],
-         'meshes': [{'name': key, 'primitives': [{'attributes': {'_FIN': aF, '_PIV': aP, 'POSITION': aX, 'NORMAL': aN, 'TEXCOORD_0': aU}, 'indices': aI, 'material': 0}]}],
+         'meshes': [{'name': key, 'primitives': [{'attributes': attrs, 'indices': aI, 'material': 0}]}],
          'materials': [{'name': key, 'alphaMode': 'BLEND', 'doubleSided': True, 'pbrMetallicRoughness': {'baseColorTexture': {'index': 0}, 'metallicFactor': 0, 'roughnessFactor': .4}}],
          'textures': [{'sampler': 0, 'extensions': {'EXT_texture_webp': {'source': 0}}}],
          'samplers': [{'magFilter': 9729, 'minFilter': 9987}],
