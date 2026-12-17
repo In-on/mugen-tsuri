@@ -10,6 +10,27 @@ from PIL import Image, ImageDraw
 from scipy import ndimage
 from make_fish import write_glb, HERE, OUT_THUMB, DBG
 
+def _betta(dy):
+    """ベタの形（ピンクの座標。青は dy だけ下）"""
+    def sh(pts): return [(x, y + dy) for x, y in pts]
+    return dict(src='ref/betta.jpg', crop=(770, 40 + dy, 2000, 1000 + dy), length=.16, width=(.62, .32),
+        style='photo', soft=.6, fill_blur=.6, fin_edge_cut=3.2, picture=True, fin_q=1, fill_shift=[(150, 0), (-120, 0), (150, -30), (230, -20), (0, -45), (300, -40)], fin_alpha=.9, eye=(921, 595 + dy, 27), eye_clear=1.35, pupil=.8,
+        iris=((8, 8, 14), (45, 38, 52)), swim={'craftAmp': .045},
+        body=sh([(793, 612), (805, 585), (831, 565), (870, 527), (901, 500), (950, 475), (995, 458), (1060, 440), (1113, 428), (1230, 422), (1300, 430),
+                 (1348, 440), (1407, 462), (1440, 480), (1455, 520), (1440, 560), (1407, 581), (1340, 605), (1289, 628), (1230, 640), (1172, 648),
+                 (1100, 665), (1054, 681), (972, 699), (920, 698), (878, 683), (840, 665), (807, 640)]),
+        fins=[dict(kind='mid', ruffle=(.07, 9), poly=sh([(1085, 425), (1083, 316), (1113, 216), (1172, 152), (1254, 111), (1372, 81), (1489, 64), (1584, 58), (1630, 95),
+                                     (1590, 180), (1530, 260), (1470, 350), (1425, 450), (1360, 435)])),
+              dict(kind='mid', ruffle=(.08, 11), ruffle_ph=1.0, poly=sh([(1440, 480), (1480, 360), (1540, 270), (1600, 185), (1650, 100), (1760, 95), (1860, 160), (1925, 300),
+                                     (1940, 450), (1935, 620), (1890, 760), (1820, 900), (1700, 960), (1640, 930), (1570, 820), (1500, 700), (1450, 590)])),
+              dict(kind='mid', ruffle=(.08, 10), ruffle_ph=2.0, poly=sh([(1066, 690), (1172, 652), (1289, 632), (1407, 585), (1445, 600), (1495, 700), (1555, 810), (1615, 900),
+                                     (1600, 965), (1480, 960), (1350, 945), (1220, 930), (1120, 905), (1085, 820)])),
+              dict(kind='pect', ruffle=(.05, 7), root=(1062, 655), poly=sh([(1050, 640), (1110, 622), (1180, 640), (1250, 680), (1300, 740), (1310, 800), (1290, 850),
+                                                          (1240, 860), (1170, 830), (1110, 770), (1070, 710)])),
+              dict(kind='pair', ruffle=(.05, 5), root=(985, 705), poly=sh([(960, 700), (1010, 702), (1045, 760), (1070, 850), (1080, 940), (1055, 960), (1025, 930),
+                                                         (990, 860), (965, 780)]))])
+
+
 MODELS = {
     'akebonogoi': dict(name='アケボノゴイ', src='ref/sheet1.jpg', crop=(433, 537, 1410, 916), length=.5, width=(.62, .38),
         style='scales', scale=15, eye=(497, 722, 14), iris=((150, 90, 10), (240, 190, 60)), rays=9,
@@ -75,6 +96,9 @@ MODELS = {
               dict(kind='pect', root=(886, 545), poly=[(868, 528), (920, 510), (975, 515), (1025, 545), (1060, 590), (1080, 640), (1085, 680), (1060, 697),
                                                        (1020, 690), (970, 662), (920, 627), (885, 592), (868, 560)]),
               dict(kind='pair', root=(1125, 596), poly=[(1108, 591), (1177, 602), (1254, 629), (1296, 668), (1292, 698), (1254, 703), (1200, 684), (1146, 645), (1115, 612)])]),
+    # ---- ベタ（見本の絵 betta.jpg の右の2匹。上がピンク、下が青。ヒレは前後に波打つ立体） ----
+    'betta_pink': dict(name='ベタ（パステルピンク）', **_betta(0)),
+    'betta_blue': dict(name='ベタ（ラベンダーブルー）', **_betta(981)),
     'aobianko': dict(name='アオビアンコウ', src='ref/sheet4.jpg', crop=(1440, 30, 2030, 436), length=.6, width=(.95, .42),
         front_grow=6, snout_blur=10, style='deep', scale=11, eye=(1528, 261, 18), eye_clear=1.7, pupil=.5, iris=((70, 35, 15), (175, 115, 60)), rays=9, glow=.9,
         body=[(1455, 290), (1460, 255), (1480, 225), (1510, 200), (1560, 180), (1620, 175), (1680, 180), (1740, 200), (1790, 228), (1830, 248),
@@ -193,7 +217,7 @@ def fin_photo(C, M, rx, ry, q, cfg):
     rmax = rr[Mq].max(); t = rr / rmax
     ed = ndimage.distance_transform_edt(Mq) / q
     fa_ = cfg.get('fin_alpha', .97)
-    A = fa_ * (1 - .16 * smoothstep(.6, 1.02, t)) * np.clip((ed - .3) / 1.6, 0, 1)
+    A = fa_ * (1 - .16 * smoothstep(.6, 1.02, t)) * np.clip((ed - cfg.get('fin_edge_cut', .3)) / 1.6, 0, 1)
     return np.dstack([np.clip(Cq, 0, 255), np.clip(A, 0, 1) * 255]), rmax
 
 
@@ -408,7 +432,7 @@ def build_model(key, cfg):
     tex = np.stack([ndimage.gaussian_filter(tex[..., c], cfg.get('soft', 3.0)) for c in range(3)], -1)   # 表面を少しぼかす
 
     # ---------- ヒレのテクスチャ（付け根から広がる筋を描く） ----------
-    G = 8; FQ = 2                                  # FQ: ヒレは絵の2倍の細かさで描く（細い筋が見えるように）
+    G = 8; FQ = cfg.get('fin_q', 2)                                  # FQ: ヒレは絵の2倍の細かさで描く（細い筋が見えるように）
     for f in items:
         M = f['M']
         known = M & ndimage.binary_erosion(solid, iterations=2) & ~goldd & ~eye_m
@@ -603,20 +627,43 @@ def build_model(key, cfg):
                     a, b, c, d = v(ix, iy), v(ix + 1, iy), v(ix, iy + 1), v(ix + 1, iy + 1)
                     idx.extend([a, c, b, b, c, d] if side > 0 else [a, b, c, b, d, c])
 
+    # ヒレのなみなみ（ruffle=(強さ, 波の数)）：付け根から先へ行くほど、扇の向きに沿って前後に波打つ立体にする。
+    # 隣のヒレとの境目は波をなくして、すき間ができないようにする
+    allfins = np.zeros((H, W), bool)
+    for f in items: allfins |= f['M']
+    for f in items:
+        if not f.get('ruffle'): continue
+        others = allfins & ~f['M']
+        dO = ndimage.distance_transform_edt(~others) if others.any() else np.full((H, W), 1e9)
+        amp, k = f['ruffle']; Rx, Ry = f['R']; rmax = f['rmax']; ph = f.get('ruffle_ph', 0.)
+        th = np.arctan2(yy - Ry, xx - Rx); t = np.hypot(xx - Rx, yy - Ry) / rmax
+        h = amp * rmax * smoothstep(.12, 1., t) ** 1.3 * np.sin(k * th + ph + 1.3 * t) * smoothstep(0, 30, dO)
+        f['ruf'] = ndimage.gaussian_filter(h, 2)
+    def ruf(f, px, py):
+        if 'ruf' not in f: return 0., 0., 0.
+        h = f['ruf']; x = int(np.clip(px, 1, W - 2)); y = int(np.clip(py, 1, H - 2))
+        return float(h[y, x]), float(h[y, x + 1] - h[y, x - 1]) / 2, float(h[y + 1, x] - h[y - 1, x]) / 2
+    def rnorm(gx, gy, sd=1):
+        n = np.array([gx, gy, float(sd)]); n = n / np.linalg.norm(n); return n.tolist()   # 面 z = sd*(..+S*h) の外向き
+
     for f in items:
         Rx, Ry = f['R']; rmax = f['rmax']
         if f['kind'] == 'mid':
-            plate(f, lambda px, py, sd: (P(px, py), [0, 0, 1], 0, (0, 0, 0)), 1)
+            def place_m(px, py, sd, f=f):
+                h, gx, gy = ruf(f, px, py)
+                return P(px, py, h * S), rnorm(gx, gy), 0, (0, 0, 0)
+            plate(f, place_m, 1)
             continue
         if f['kind'] == 'pect':                     # 胸ビレ：体の横に沿わせ、付け根を軸に開く
             m = f['M'] & body
             zf = float((surf(xx[m], yy[m]).max() if m.any() else surf(Rx, Ry)) * S + .006 * LEN); part = 4
         else:                                       # 腹ビレ：体の下に左右1枚ずつ、付け根を軸に外へ開く
             zf = float(max(surf(Rx, Ry - 6) * S * .8, .008 * LEN)); part = 5
-        def place_f(px, py, sd, zf=zf, Rx=Rx, Ry=Ry, rmax=rmax):
+        def place_f(px, py, sd, zf=zf, Rx=Rx, Ry=Ry, rmax=rmax, f=f):
             pv = P(Rx, Ry, sd * zf)
             fw = float(np.clip(np.hypot(px - Rx, py - Ry) / rmax, 0, 1))
-            return P(px, py, sd * zf), [0, 0, sd], fw, (pv[0], -pv[2], pv[1])
+            h, gx, gy = ruf(f, px, py)
+            return P(px, py, sd * (zf + h * S)), rnorm(gx, gy, sd), fw, (pv[0], -pv[2], pv[1])
         plate(f, place_f, part, (1, -1))
 
     # 目（立体のふくらみ）
@@ -808,7 +855,7 @@ def build_model(key, cfg):
     fin = np.array(fin, np.float32); piv = np.array(piv, np.float32)
     idx = np.array(idx, np.uint32 if len(pos) > 65535 else np.uint16)
     swim = {'snout': LEN / 2, 'length': LEN, 'lambda': 1, 'freq': 2.4, 'amp': .72, 'env': [.015, -.07, .16], 'flat': False,
-            'name': cfg['name'], 'photo': [837.5, 461.54, 31660], 'crafted': True, 'maker': 'fish_photo' if cfg['style'] == 'photo' else 'fish_model'}   # 描き直したテクスチャなので、色の濃さを戻す補正はしない
+            'name': cfg['name'], 'photo': [837.5, 461.54, 31660], 'crafted': True, 'maker': 'fish_photo' if cfg['style'] == 'photo' and not cfg.get('picture') else 'fish_model'}   # 描き直したテクスチャなので、色の濃さを戻す補正はしない
     if cfg.get('lure'): swim['lure'] = swim_lure            # 竿の付け根（fish-kit.js の uLure：ここを軸に揺れる）
     if cfg.get('glow'): swim['glow'] = cfg['glow']          # 明るい所が少し光る（fish-kit.js の uGaming.w）
     swim.update(cfg.get('swim', {}))

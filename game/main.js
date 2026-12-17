@@ -557,8 +557,9 @@ function rays(p, col, size = 30, dur = 1.6) {
   return tween(dur, k => { s.scale.setScalar(size * (.3 + .7 * eo(Math.min(1, k * 2)))); s.material.rotation = k * 1.5; s.material.opacity = k < .7 ? 1 : (1 - k) / .3; }, t => t, true).then(() => scene.remove(s));
 }
 // 稲妻のような連続フラッシュ
+// 大物の雷：音と揺れだけ（画面全体をチカチカ光らせるのはやめた）
 async function lightning(col, n = 3) {
-  for (let i = 0; i < n; i++) { flash(i % 2 ? '#fff' : col, rnd(.35, .7), .18); SFX.thunder(.6); shake = Math.max(shake, 1); await wait(rnd(.12, .3)); }
+  for (let i = 0; i < n; i++) { SFX.thunder(.6); shake = Math.max(shake, 1); await wait(rnd(.12, .3)); }
 }
 const yawTo = p => { const l = rig.worldToLocal(p.clone()); return Math.atan2(-l.x, -l.z); };
 // レア度が高いときの「前ぶれ」演出：鼓動・ズーム・空の色・水面のざわめき
@@ -815,7 +816,6 @@ async function reelAndJump(b, f, first, many = false, fmP = prepFish(f, 'air')) 
   SFX.reel(1.6 + long, ri); SFX.roll(1.6 + long);
   if (ri >= 2) { SFX.drag(.6, .8); setTimeout(() => SFX.drag(.5, .7), 900); }
   if (ri >= 3) lightning(rc(r), ri >= 4 ? 4 : 2);
-  let nextBolt = .6;
   const tot = 1.7 + long;
   let upgraded = first === r;
   await tween(tot, (k, raw) => {
@@ -826,7 +826,6 @@ async function reelAndJump(b, f, first, many = false, fmP = prepFish(f, 'air')) 
     if (Math.random() < .5) spray(b.pos, 1, colOf(first), 1, 2);
     pillar.position.x = b.pos.x; pillar.position.z = b.pos.z;
     shake = Math.max(shake, .3 + ri * .25);
-    if (ri >= 3 && raw * tot > nextBolt) { nextBolt += rnd(.5, .8); flash(Math.random() < .5 ? rc(r) : '#fff', rnd(.2, .45), .15); }
     if (ri >= 2) { yawT += (yawTo(b.pos) - yawT) * .05; }
     if (!upgraded && raw > .55) {
       upgraded = true;

@@ -524,6 +524,8 @@ var FILES = {
 	shabonuo: "shabonuo", // 無限釣り用（build/fish_model.py）
 	aobianko: "aobianko", // 無限釣り用（build/fish_model.py）
 	coelacanth: "coelacanth", // 無限釣り用（build/fish_model.py：写真のような絵の表面をそのまま使う）
+	betta_pink: "betta_pink", // 無限釣り用（build/fish_model.py：ヒレは前後に波打つ立体）
+	betta_blue: "betta_blue", // 無限釣り用（同上）
 	neonrainbow: "neonrainbow",
 	managatsuo: "managatsuo",
 	budai: "budai",
@@ -1557,7 +1559,7 @@ function swimMaterial(a, instanced = false) {
 		uPect2: { value: new THREE.Vector4(0, 0, 0, 0) },
 		uBreathe: { value: new THREE.Vector2(0, 0) },
 		uRibbon: { value: new THREE.Vector4(0, 0, 0, 0) },
-		uCraft: { value: new THREE.Vector4(swim.crafted ? .024 : 0, 1.5, .75, 0) },
+		uCraft: { value: new THREE.Vector4(swim.crafted ? swim.craftAmp ?? .024 : 0, 1.5, .75, 0) },
 		uLure: { value: swim.lure ? new THREE.Vector4(...swim.lure) : new THREE.Vector4() },
 		uPectNew: { value: new THREE.Vector4(0, 0, 0, 0) },
 		uPectNew2: { value: new THREE.Vector4(0, 0, 0, 0) },
@@ -31840,6 +31842,34 @@ var ALL_SPECIES = [
 		"cruise": .25,
 		"burst": 1.5,
 		"glide": .5,
+		"hoverPitch": 0,
+		"finFlutter": .008,
+		"finFlag": .035,
+		"finMove": 1
+	},
+	{
+		"name": "ベタ（パステルピンク）",
+		"id": "betta_pink",
+		"en": "Betta (pastel pink)",
+		"lengthCm": [5, 7],
+		"bodyHeight": .25,
+		"cruise": .35,
+		"burst": 2,
+		"glide": .6,
+		"hoverPitch": 0,
+		"finFlutter": .008,
+		"finFlag": .035,
+		"finMove": 1
+	},
+	{
+		"name": "ベタ（ラベンダーブルー）",
+		"id": "betta_blue",
+		"en": "Betta (lavender blue)",
+		"lengthCm": [5, 7],
+		"bodyHeight": .25,
+		"cruise": .35,
+		"burst": 2,
+		"glide": .6,
 		"hoverPitch": 0,
 		"finFlutter": .008,
 		"finFlag": .035,
