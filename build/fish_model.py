@@ -85,7 +85,7 @@ MODELS = {
               (1500, 548), (1420, 550), (1354, 545), (1292, 568), (1230, 585), (1177, 597), (1110, 595), (1000, 600), (900, 598), (809, 587),
               (732, 564), (655, 545), (600, 528), (578, 521), (562, 505)],
         erase=[[(846, 598), (900, 596), (935, 612), (968, 640), (970, 705), (846, 705)]],
-        mouth=dict(lip=[(556, 470), (562, 477), (572, 482), (590, 486), (610, 490), (630, 495), (645, 500)], joint=(652, 503)),   # 唇の線は先で上へ丸く上がる（上あごの先が丸い鼻先になる）
+        mouth=dict(lip=[(555, 493), (570, 492), (590, 492), (610, 494), (630, 497), (645, 500)], joint=(652, 503)),   # 唇の線（鼻先の真ん中から口の角へ）
         gill_cover=dict(hinge=[(790, 360), (815, 393), (832, 430), (836, 470), (828, 505), (805, 537)],
                         edge=[(812, 362), (850, 378), (884, 400), (906, 430), (916, 462), (916, 492), (903, 516), (870, 535), (830, 545)],
                         poly=[(790, 360), (815, 393), (832, 430), (836, 470), (828, 505), (805, 537), (830, 545), (870, 535), (903, 516), (916, 492),
@@ -544,6 +544,11 @@ def build_model(key, cfg):
         fc = fc * (1 - .08 * ((.5 + .5 * np.cos(2 * np.pi * fv * 9)) ** 6))[..., None]
         extra['fil'] = np.dstack([np.clip(fc, 0, 255), (.75 - .4 * fv) * 255])
 
+    if cfg.get('mouth'):                            # 口の中（天井と床）：唇のふちは淡い肉色、奥ほど暗い
+        mu = (np.arange(32)[None, :] + .5) / 32 * np.ones((8, 1))
+        mc = np.array([150, 92, 96.]) + (np.array([40, 16, 22.]) - np.array([150, 92, 96.])) * smoothstep(0, .8, mu)[..., None]
+        extra['mouthin'] = np.dstack([mc, np.full(mu.shape, 255.)])
+
     # ---------- エラぶた（開くと下の赤いえらが見える）：ふたの肌は別に写し、下の体にはえらを描く ----------
     gcv = cfg.get('gill_cover')
     if gcv:
@@ -618,25 +623,37 @@ def build_model(key, cfg):
         A = lipA(min(px, xcor)); A = A + (A0 - A) * smoothstep(xcor, xcor + 30, px)
         half = [A * j / jL if j <= jL else A + (np.pi - A) * (j - jL) / (NV // 2 - jL) for j in range(NV // 2 + 1)]
         return [half[j] if j <= NV // 2 else 2 * np.pi - half[NV - j] for j in range(NV)]
-    rows = []; rowsL = []; jawv = {}
+    # 輪の並び（鼻先→尾）。口のある魚は鼻先に丸いドームの輪を足して、上あご・下あごの先を丸くする
+    specs = []                                      # (形の px, 角度を決める px, UV の t, 縮め, 前へ出す px)
+    if mo:
+        KD = 6; hz0 = at(bx0)[1]
+        for m in range(KD, 0, -1):
+            th = m / KD * np.pi / 2 * .93
+            specs.append((bx0, 0., float(np.cos(th)), float(np.sin(th) * hz0 * .55)))
     for i in range(NU + 1):
-        t = i / NU; px = bx0 + (bx1 - bx0) * t
+        specs.append((bx0 + (bx1 - bx0) * i / NU, i / NU, .2 if (i == 0 and not mo) else 1., 0.))
+    rpx = [sp[0] - sp[3] for sp in specs]
+    rows = []; rowsL = []; jawv = {}
+    for px0, t, shrink, fwd in specs:
+        px = px0
         zc_, hz_ = at(px); k = kf(px)
-        if i == 0: hz_ *= .45 if mo else .2       # 口のある魚は鼻先を太く残して丸くする
+        if not mo: hz_ *= shrink
+        yc0 = float(np.interp(px, lx, ly)) if mo else zc_          # ドームは唇の線へ向かってすぼまる（上下のあごの先がそれぞれ丸くなる）
         ring = []; ringL = {}
         cut = bool(mo) and px < xcor
         jw = float(smoothstep(mo['joint'][0] - X0 + 10, mo['joint'][0] - X0 - 10, px)) if mo else 0.
         for j, a in enumerate(ring_angles(px)):
             c, s = np.cos(a), np.sin(a)
             v = a / np.pi if a <= np.pi else (2 * np.pi - a) / np.pi
-            mk = lambda: vert(P(px, zc_ - c * hz_, s * hz_ * k * (1 - .06 * c) * S), [0, 0, 0], [t * TW / AW, v * TH / AH], [0, 0, 0])
+            mk = lambda: vert(P(px - fwd, yc0 + (zc_ - c * hz_ - yc0) * (shrink if mo else 1), s * hz_ * k * (1 - .06 * c) * S * (shrink if mo else 1)), [0, 0, 0], [t * TW / AW, v * TH / AH], [0, 0, 0])
             ring.append(mk())
             if j in lowerJ and jw > 0: jawv[ring[-1]] = jw
             if cut and j in (jL, NV - jL):
                 ringL[j] = mk(); jawv[ringL[j]] = jw
         rows.append(ring); rowsL.append(ringL)
     def Lv(i, j): return rowsL[i].get(j, rows[i][j])
-    for i in range(NU):
+    NR = len(rows) - 1
+    for i in range(NR):
         for j in range(NV):
             j1 = (j + 1) % NV
             if mo and jL <= j < NV - jL:
@@ -655,6 +672,43 @@ def build_model(key, cfg):
                 idx += [cenL, Lv(0, j), Lv(0, (j + 1) % NV)] if lo_ else [cen, ring[j], ring[(j + 1) % NV]]
             else:
                 idx += [cen, ring[(j + 1) % NV], ring[j]]
+    if mo:                                          # 口の中の天井（上あご）と床（下あご）。開くと奥の暗い空洞が見える
+        smi = slot['mouthin']; NSm = 8
+        def muv(dep): return [(smi[0] + 1 + dep * (smi[2] - 2)) / AW, (smi[1] + smi[3] / 2) / AH]
+        ytop_ = lambda px: at(px)[0] - at(px)[1]; ybot_ = lambda px: at(px)[0] + at(px)[1]
+        for roof in (True, False):
+            strip = []
+            for i in range(NR + 1):
+                px = rpx[i]
+                if px >= xcor: break
+                A_, B_ = (rows[i][jL], rows[i][NV - jL]) if roof else (Lv(i, jL), Lv(i, NV - jL))
+                pa, pb = np.array(pos[A_]), np.array(pos[B_])
+                taper = float(smoothstep(xcor, xcor - .35 * (xcor - bx0), px)) * float(smoothstep(bx0 - .55 * at(bx0)[1], bx0 + 8, px))
+                yl = np.interp(px, lx, ly)
+                dep = (.42 * (yl - ytop_(px)) if roof else -.42 * (ybot_(px) - yl)) * S * taper
+                jw = jawv.get(B_, 0.) if not roof else 0.
+                ring_ = []
+                for q in range(NSm + 1):
+                    sq = -1 + 2 * q / NSm
+                    pm = pa + (pb - pa) * (q / NSm); pm = pm.copy(); pm[1] += dep * np.sqrt(max(0., 1 - sq * sq))
+                    v_ = vert(pm.tolist(), [0, 0, 0], muv(np.sqrt(max(0., 1 - sq * sq)) * (.4 + .6 * taper)), [0, 0, 0])
+                    if jw > 0: jawv[v_] = jw
+                    ring_.append(v_)
+                strip.append(ring_)
+            # 角の所は上下とも唇の線に集まって閉じる
+            tris = []
+            for a_r, b_r in zip(strip[:-1], strip[1:]):
+                for q in range(NSm):
+                    tris += [a_r[q], b_r[q], a_r[q + 1], a_r[q + 1], b_r[q], b_r[q + 1]]
+            # 面の向き：天井は下（口の中）、床は上を向くように
+            t0 = tris[:3]; P0, P1, P2 = (np.array(pos[k]) for k in t0)
+            nrm = np.cross(P1 - P0, P2 - P0)
+            mid_ = strip[len(strip) // 2]
+            want = -1 if roof else 1
+            # 中央の頂点が上(天井)/下(床)へ凹んでいるので、ふちから中心への向きで判定
+            cdir = np.array(pos[mid_[NSm // 2]]) - (np.array(pos[mid_[0]]) + np.array(pos[mid_[-1]])) / 2
+            if np.dot(nrm, cdir) * 1 > 0: tris = [tris[k + o] for k in range(0, len(tris), 3) for o in (0, 2, 1)]
+            idx += tris
     nb_ = len(pos)
     Pp = np.array(pos); Ii = np.array(idx).reshape(-1, 3)            # 体の法線は面から求める
     fnv = np.cross(Pp[Ii[:, 1]] - Pp[Ii[:, 0]], Pp[Ii[:, 2]] - Pp[Ii[:, 0]])
@@ -953,6 +1007,7 @@ def build_model(key, cfg):
         def gl_(pts): return [[P(x - X0, y - Y0)[1], P(x - X0, y - Y0)[0]] for x, y in pts]
         swim['gill'] = {'edge': gl_(gcv['edge']), 'hinge': gl_(gcv['hinge']),
                         'top': max(P(0, y - Y0)[1] for _, y in gcv['poly']), 'bottom': min(P(0, y - Y0)[1] for _, y in gcv['poly'])}
+    if DBG and jaw is not None: np.savez(os.path.join(DBG, key + '_mesh.npz'), pos=pos, idx=idx, jaw=jaw, fin=fin, joint=np.array(swim['mouth']['joint']))
     out = write_glb(key, swim, pos, nor, uv, fin, piv, idx, atlas_img, jaw)
     render_thumb(pos, nor, uv, idx, atlas_img, os.path.join(OUT_THUMB, key + '.webp'))
     if DBG:

@@ -20,7 +20,8 @@ const HIDDEN = new Set(['cosmoguppy', 'akebonogoi', 'nijihanekumanomi', 'sakurae
 // 図鑑の並び: レアリティ順 → 元の並び
 const sortKeys = rOf => DATA.map((d, i) => [d, i]).sort((a, b) => ALL_RANKS.indexOf(rOf(a[0])) - ALL_RANKS.indexOf(rOf(b[0])) || a[1] - b[1]).map(([d]) => d[0]);
 // ぬいぐるみ風の魚は入れない
-const DROP = new Set(['chibidai', 'kinkanryu', 'suishoukujira', 'kasumiuo']);
+const DROP = new Set(['chibidai', 'kinkanryu', 'suishoukujira', 'kasumiuo', 'betta_pink', 'betta_blue']);
+const DROPPED8 = new Set(['betta_pink', 'betta_blue']);   // v8 で抜いた魚（v7 の並びにはいる）
 // 番号の移り変わり（前の番号で保存された記録は migrateIds で読み替える）
 //  v1: はじめの並び / v2: ぬいぐるみ風の魚を抜いて詰め、コスモグッピーを末尾に追加
 //  v3: LR をコスモグッピーだけにし、ほかの LR の魚は UR に移した（のちに LR を4種追加）
@@ -28,7 +29,8 @@ const DROP = new Set(['chibidai', 'kinkanryu', 'suishoukujira', 'kasumiuo']);
 //  v5: LR のスイショウクジラとカスミウオを抜いて詰めた
 //  v6: UR にシーラカンスを足した（UR の末尾に入り、うしろの LR の番号が1つずれる。いまの並び）
 //      のちにシーラカンスを LR にした（お休み中の魚を末尾に回すので、番号は v6 のまま）
-//  v7: LR にベタ2種を足した（シーラカンスのうしろに入り、お休み中の魚の番号が2つずれる。いまの並び）
+//  v7: LR にベタ2種を足した（シーラカンスのうしろに入り、お休み中の魚の番号が2つずれる）
+//  v8: ベタ2種を抜いた（番号は v6 と同じに戻る。いまの並び）
 const WAS_LR = new Set(['gamingchinanago', 'kuromaguro', 'asianarowana', 'napoleon', 'nishikigoi']);
 const ADDED6 = new Set(['coelacanth', 'betta_pink', 'betta_blue']);   // v6 から後に足した魚（v5 までの並びには無い）
 const ADDED7 = new Set(['betta_pink', 'betta_blue']);
@@ -37,12 +39,14 @@ const before6 = sortKeys(d => d[2]).filter(k => !ADDED6.has(k));
 const OLD_KEYS = { 1: oldOrder.filter(k => k !== 'cosmoguppy'), 2: oldOrder.filter(k => !DROP.has(k)), 3: before6.filter(k => k !== 'chibidai'), 4: before6.filter(k => k !== 'chibidai' && k !== 'kinkanryu'), 5: before6.filter(k => !DROP.has(k)) };
 const byKey = Object.fromEntries(DATA.map(d => [d[0], d]));
 const order = sortKeys(d => d[2]).filter(k => !DROP.has(k));
+const order7 = sortKeys(d => d[2]).filter(k => !DROP.has(k) || DROPPED8.has(k));
 const withHiddenLast = ks => [...ks.filter(k => !HIDDEN.has(k)), ...ks.filter(k => HIDDEN.has(k))];
 OLD_KEYS[6] = withHiddenLast(order.filter(k => !ADDED7.has(k)));
+OLD_KEYS[7] = withHiddenLast(order7);
 const ALL = withHiddenLast(order).map((key, i) => ({ id: i + 1, key, name: byKey[key][1], r: byKey[key][2] }));
 export const FISH = ALL.filter(f => !HIDDEN.has(f.key));
 const NEW_ID = Object.fromEntries(ALL.map(f => [f.key, f.id]));
-export const SAVE_V = 7;
+export const SAVE_V = 8;
 export function migrateIds(c, v) {
   const keys = OLD_KEYS[v] || OLD_KEYS[1], o = {};
   for (const [id, n] of Object.entries(c)) { const k = keys[id - 1]; if (k && NEW_ID[k]) o[NEW_ID[k]] = n; }
