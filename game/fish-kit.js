@@ -526,6 +526,7 @@ var FILES = {
 	coelacanth: "coelacanth", // 無限釣り用（build/fish_model.py：写真のような絵の表面をそのまま使う）
 	betta_pink: "betta_pink", // 無限釣り用（build/fish_model.py：ヒレは前後に波打つ立体）
 	betta_blue: "betta_blue", // 無限釣り用（同上）
+	jinbei: "jinbei", // 無限釣り用（build/fish_model.py：口は閉じ気味で、呼吸で少し開く）
 	neonrainbow: "neonrainbow",
 	managatsuo: "managatsuo",
 	budai: "budai",
@@ -31860,6 +31861,20 @@ var ALL_SPECIES = [
 		"finFlutter": .008,
 		"finFlag": .035,
 		"finMove": 1
+	},
+	{
+		"name": "ジンベエザメ",
+		"id": "jinbei",
+		"en": "Whale shark",
+		"lengthCm": [300, 500],
+		"bodyHeight": .2,
+		"cruise": .2,
+		"burst": 1,
+		"glide": .6,
+		"hoverPitch": 0,
+		"finFlutter": .004,
+		"finFlag": .02,
+		"finMove": .6
 	},
 	{
 		"name": "ベタ（ラベンダーブルー）",
