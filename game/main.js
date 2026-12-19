@@ -27,11 +27,11 @@ const PR_MAX = Math.min(devicePixelRatio, 1.4);
 let prK = PR_MAX;
 renderer.setPixelRatio(prK);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.0;
+renderer.toneMappingExposure = 1.28;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
 const scene = new THREE.Scene();
-const FOGC = 0xb9cdd0;
-scene.fog = new THREE.FogExp2(FOGC, .0072);
+const FOGC = 0xcfe0e2;
+scene.fog = new THREE.FogExp2(FOGC, .0062);
 const camera = new THREE.PerspectiveCamera(62, 1, .08, 3200);
 // プレイヤー（rig）の子にカメラ。rig を動かすと釣り場を移動できる
 const rig = new THREE.Group(); scene.add(rig); rig.add(camera);
@@ -58,7 +58,7 @@ const pm = new THREE.PMREMGenerator(renderer);
 { const es = new THREE.Scene(); const s2 = sky.clone(); es.add(s2); scene.environment = pm.fromScene(es).texture; }
 scene.add(sky);
 
-scene.add(new THREE.HemisphereLight(0xeaf6ff, 0x6c8648, 1.7));
+scene.add(new THREE.HemisphereLight(0xeaf6ff, 0x7c9a58, 2.1));
 const sunL = new THREE.DirectionalLight(0xfff0d0, 3.1); scene.add(sunL); scene.add(sunL.target);
 // 木の影（景色は動かないので、立ち位置が変わったときだけ影を描き直す）
 sunL.castShadow = true; sunL.shadow.mapSize.set(1536, 1536);
@@ -92,16 +92,16 @@ function waterNormals() {
 }
 const water = new Water(new THREE.PlaneGeometry(6000, 6000), {
   textureWidth: 512, textureHeight: 512, waterNormals: waterNormals(), sunDirection: sun.clone(),
-  sunColor: 0xfff2d6, waterColor: 0x15444a, distortionScale: .45, fog: true, alpha: 1,
+  sunColor: 0xfff2d6, waterColor: 0x2696a6, distortionScale: .45, fog: true, alpha: 1,
 });
 water.rotation.x = -Math.PI / 2;
 // 透き通った青緑の湖に見えるよう、反射を弱めて水の色を出す
 water.material.fragmentShader = water.material.fragmentShader
-  .replace('vec3 scatter = max( 0.0, dot( surfaceNormal, eyeDirection ) ) * waterColor;', 'vec3 scatter = ( 0.35 + 0.25 * max( 0.0, dot( surfaceNormal, eyeDirection ) ) ) * waterColor;')
+  .replace('vec3 scatter = max( 0.0, dot( surfaceNormal, eyeDirection ) ) * waterColor;', 'vec3 scatter = ( 0.4 + 0.3 * max( 0.0, dot( surfaceNormal, eyeDirection ) ) ) * waterColor;')
   .replace('float rf0 = 0.3;', 'float rf0 = 0.04;')
   .replace('float reflectance = rf0 + ( 1.0 - rf0 ) * pow( ( 1.0 - theta ), 5.0 );', 'float reflectance = rf0 + ( 1.0 - rf0 ) * pow( ( 1.0 - theta ), 5.0 );')
   // 透き通った水：正面は湖底が見え、斜めになるほど森が映る
-  .replace('gl_FragColor = vec4( outgoingLight, alpha );', 'gl_FragColor = vec4( outgoingLight, clamp( alpha * ( 0.74 + reflectance * 1.2 ) + length( specularLight ) * 0.3, 0.0, 1.0 ) );');
+  .replace('gl_FragColor = vec4( outgoingLight, alpha );', 'gl_FragColor = vec4( outgoingLight, clamp( alpha * ( 0.32 + reflectance * 1.3 ) + length( specularLight ) * 0.3, 0.0, 1.0 ) );');
 water.material.transparent = true;
 water.material.uniforms.size.value = 2.6;
 scene.add(water);
@@ -300,9 +300,9 @@ function photoMat(m, layers, mode, shade, wind = 0) {
       float wD = max(0., 1. - wC - wG);
       vec3 pw = pow(abs(vTN), vec3(4.)); pw /= pw.x + pw.y + pw.z;
       vec3 c0 = triC(tD0, vTP * tS0, pw).rgb, c1 = triC(tD1, vTP * tS1, pw).rgb, c2 = triC(tD2, vTP * tS2, pw).rgb;
-      vec3 tc = c0 * vec3(.88, 1.06, .78) * wG + c1 * wD + c2 * wC;
+      vec3 tc = c0 * vec3(.92, 1.25, .72) * wG + c1 * wD + c2 * wC * vec3(.95, 1.1, .9);
       diffuseColor.rgb = tc * clamp(lum3(vc) * uShade, .35, 1.35);
-      diffuseColor.rgb *= mix(vec3(.28, .46, .44), vec3(1.), smoothstep(-1.6, .05, vTP.y));   // 水の中の湖底は青緑に沈む
+      diffuseColor.rgb *= mix(vec3(.5, .86, .95), vec3(1.), smoothstep(-2.5, .05, vTP.y));   // 水の中の湖底は透き通った青緑に
       vec3 tnW = normalize(triN(tN0, vTP * tS0, vTN, pw) * wG + triN(tN1, vTP * tS1, vTN, pw) * wD + triN(tN2, vTP * tS2, vTN, pw) * wC);`;
     else body = `
       vec3 vc = diffuseColor.rgb;
@@ -418,7 +418,7 @@ const loaded = new Promise((res, rej) => {
       if (n === 'Leaf' && !o.material.userData.done) {
         const m = o.material; m.userData.done = true;
         m.map = LEAVES; m.vertexColors = true; m.alphaTest = .5; m.side = THREE.DoubleSide; m.roughness = .75; m.metalness = 0;
-        m.color.set(0xffffff); addWind(m, .00035); m.needsUpdate = true;
+        m.color.setRGB(1.12, 1.4, .95); addWind(m, .00035);   // 葉は明るい若葉色に m.needsUpdate = true;
         o.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: LEAVES, alphaTest: .5 });
       }
       if (['Veg', 'VegDS'].includes(n) && !o.material.userData.done) {
