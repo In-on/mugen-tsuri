@@ -530,6 +530,7 @@ var FILES = {
 	nogoi: "nogoi", // 無限釣り用（build/fish_model.py）
 	dorado: "dorado", // 無限釣り用（build/fish_model.py）
 	kahaikinryu: "kahaikinryu", // 無限釣り用（build/fish_model.py）
+	chouzame: "chouzame", // 無限釣り用（build/fish_model.py）
 	neonrainbow: "neonrainbow",
 	managatsuo: "managatsuo",
 	budai: "budai",
@@ -31906,6 +31907,20 @@ var ALL_SPECIES = [
 		"finFlutter": 0.006,
 		"finFlag": 0.035,
 		"finMove": 1
+	},
+	{
+		"name": "チョウザメ",
+		"id": "chouzame",
+		"en": "Sturgeon",
+		"lengthCm": [100, 200],
+		"bodyHeight": .16,
+		"cruise": .22,
+		"burst": 1.3,
+		"glide": .6,
+		"hoverPitch": 0,
+		"finFlutter": .005,
+		"finFlag": .025,
+		"finMove": .7
 	},
 	{
 		"name": "ジンベエザメ",
