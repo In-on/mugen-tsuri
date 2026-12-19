@@ -1,6 +1,6 @@
 # 無限釣り
 
-ボタンひとつで遊べる、一人称視点の3D釣りガチャゲーム。深い森に囲まれた透き通った秘境の湖が舞台です。桟橋・岩場・草地・大樹の下の4か所を歩いて移動して釣れます。177種類の魚（N / R / SR / UR / LR）を釣って図鑑をうめよう。いまは釣れる魚がすべて LR です（`game/fish.js` の `LR_ALWAYS`）。前に作った LR の6種はお休みにしています（`game/fish.js` の `HIDDEN`）。図鑑が30種になると10連釣りが解放されます。
+ボタンひとつで遊べる、一人称視点の3D釣りガチャゲーム。深い森に囲まれた透き通った秘境の湖が舞台です。桟橋・岩場・草地・大樹の下の4か所を歩いて移動して釣れます。181種類の魚（N / R / SR / UR / LR）を釣って図鑑をうめよう。いまは釣れる魚がすべて LR です（`game/fish.js` の `LR_ALWAYS`）。前に作った LR の6種はお休みにしています（`game/fish.js` の `HIDDEN`）。図鑑が30種になると10連釣りが解放されます。
 
 ## 遊ぶ
 https://in-on.github.io/mugen-tsuri/ をスマホのブラウザで開くと遊べます（iOS 14 以降）。
@@ -16,6 +16,7 @@ https://in-on.github.io/mugen-tsuri/ をスマホのブラウザで開くと遊�
 - `blender/thumbs.py` … 図鑑用の魚サムネイルを Blender で描画
 - `build/fetch-fish.mjs` … 魚モデルを `game/fish/v2/` に取得
 - `game/fish-kit.js` … なちゃっと水族館の Fish Kit（CC0）。魚のヒレ・尾の整形、半透明のヒレ、泳ぐ動きを担当
+- `game/squid-kit.js`・`game/shrimp-kit.js`・`game/fish/other/` … なちゃっと水族館の Squid & Shrimp Kit（CC0）。LR のアオリイカ・コウイカ・テナガエビ・レッドビーシュリンプの形と動き
 - `build/build.mjs` … `game/` を1本のJSへまとめて `docs/` に出力
 
 ## ビルド

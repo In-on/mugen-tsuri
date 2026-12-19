@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import * as KIT from './fish-kit.js';
 import DATA from './fishdata.js';
+import { loadSquids, createSquid } from './squid-kit.js';     // イカ・エビは Squid & Shrimp Kit（なちゃっと水族館, CC0）
+import { createShrimp } from './shrimp-kit.js';
 
 export const RARITY = {
   N: { c: '#b4c0cb', w: 52, star: 1, name: 'ノーマル' },
@@ -40,10 +42,12 @@ const DROPPED8 = new Set(['betta_pink', 'betta_blue']);   // v8 で抜いた魚�
 //  v13: LR にホホジロザメを足した（チョウザメのうしろに入り、お休み中の魚の番号が1つずれる）
 //  v14: LR にハーフムーンベタ（ローズピンク）を足した（ホホジロザメのうしろに入り、お休み中の魚の番号が1つずれる）
 //  v15: ホホジロザメとハーフムーンベタを抜いた（お休み中の魚の番号が2つ詰まる）
-//  v16: シーラカンス・ノゴイ・過背金龍・チョウザメを抜いた（作った魚はジンベエザメだけ。いまの並び）
+//  v16: シーラカンス・ノゴイ・過背金龍・チョウザメを抜いた（作った魚はジンベエザメだけ）
+//  v17: LR にアオリイカ・テナガエビ・コウイカ・レッドビーシュリンプを足した（ジンベエザメのうしろに入り、お休み中の魚の番号が4つずれる。いまの並び）
 const WAS_LR = new Set(['gamingchinanago', 'kuromaguro', 'asianarowana', 'napoleon', 'nishikigoi']);
-const ADDED6 = new Set(['coelacanth', 'betta_pink', 'betta_blue', 'jinbei', 'nogoi', 'dorado', 'kahaikinryu', 'chouzame', 'hohojiro', 'betta_rose']);   // v6 から後に足した魚（v5 までの並びには無い）
-const ADDED14 = new Set(['betta_rose']);
+const ADDED6 = new Set(['coelacanth', 'betta_pink', 'betta_blue', 'jinbei', 'nogoi', 'dorado', 'kahaikinryu', 'chouzame', 'hohojiro', 'betta_rose', 'aoriika', 'tenagaebi', 'kouika', 'redbee']);   // v6 から後に足した魚（v5 までの並びには無い）
+const ADDED17 = new Set(['aoriika', 'tenagaebi', 'kouika', 'redbee']);
+const ADDED14 = new Set(['betta_rose', ...ADDED17]);
 const ADDED13 = new Set(['hohojiro', ...ADDED14]);
 const ADDED12 = new Set(['chouzame', ...ADDED13]);
 const ADDED10 = new Set(['nogoi', 'dorado', 'kahaikinryu', ...ADDED12]);
@@ -68,12 +72,13 @@ OLD_KEYS[10] = withHiddenLast(order10);
 OLD_KEYS[11] = withHiddenLast(order15.filter(k => !ADDED12.has(k)));
 OLD_KEYS[12] = withHiddenLast(order14.filter(k => !ADDED13.has(k)));
 OLD_KEYS[13] = withHiddenLast(order14.filter(k => !ADDED14.has(k)));
-OLD_KEYS[14] = withHiddenLast(order14);
-OLD_KEYS[15] = withHiddenLast(order15);
+OLD_KEYS[14] = withHiddenLast(order14.filter(k => !ADDED17.has(k)));
+OLD_KEYS[15] = withHiddenLast(order15.filter(k => !ADDED17.has(k)));
+OLD_KEYS[16] = withHiddenLast(order.filter(k => !ADDED17.has(k)));
 const ALL = withHiddenLast(order).map((key, i) => ({ id: i + 1, key, name: byKey[key][1], r: byKey[key][2] }));
 export const FISH = ALL.filter(f => !HIDDEN.has(f.key));
 const NEW_ID = Object.fromEntries(ALL.map(f => [f.key, f.id]));
-export const SAVE_V = 16;
+export const SAVE_V = 17;
 export function migrateIds(c, v) {
   const keys = OLD_KEYS[v] || OLD_KEYS[1], o = {};
   for (const [id, n] of Object.entries(c)) { const k = keys[id - 1]; if (k && NEW_ID[k]) o[NEW_ID[k]] = n; }
@@ -123,7 +128,53 @@ export function updateFish(dt) {
   }
 }
 // 長さ1・中心原点・頭が+X の魚を返す。fish.userData.actor.setMotion('air') などで動きを変えられる
+// イカ・エビ（魚と同じく、長さ1・中心原点・頭が+X にそろえる。動きはキットのまま）
+const OTHER = { aoriika: ['squid', 'aori'], kouika: ['squid', 'kouika'], tenagaebi: ['shrimp', 'tenaga'], redbee: ['shrimp', 'redbee'] };
+let squidLoad = null;
+async function buildOther(f) {
+  const c = new THREE.Group(), turn = new THREE.Group(), mid = new THREE.Group();
+  c.add(turn); turn.add(mid);
+  const v = new THREE.Vector3();
+  let a;
+  const [kind, id] = OTHER[f.key];
+  if (kind === 'squid') {
+    if (!squidLoad) { squidLoad = loadSquids('fish/other/', ['aori', 'kouika']); squidLoad.catch(() => { squidLoad = null; }); }
+    await squidLoad;
+    const s = createSquid(id, { home: new THREE.Vector3(0, 0, 0), floorY: -50 });
+    s.setMotion('hover');
+    mid.add(s.object);
+    turn.rotation.y = Math.PI / 2;                   // 腕の先（+Z）を頭として +X へ
+    turn.scale.setScalar(1 / (s.mantleLength * 1.8));
+    const keep = () => {                             // ふわふわ漂っても画面の真ん中にいるように
+      s.egi.obj.visible = false; s.line.visible = false;
+      s.squid.root.updateMatrix();
+      v.set(0, 0, -s.mantleLength * .2).applyMatrix4(s.squid.root.matrix);
+      mid.position.copy(v).multiplyScalar(-1);
+    };
+    a = { object: c, info: { id: f.key }, update(dt) { s.update(dt); keep(); }, setMotion() { }, dispose() { s.object.removeFromParent(); }, mesh: { mouth() { }, mouthMax: 0 } };
+    s.update(1 / 60); keep();
+  } else {
+    const s = await createShrimp(id, { folder: 'fish/other/', range: .0005 });
+    s.setMotion('graze');                            // その場で底の餌をつまむ（歩き回らない）
+    mid.add(s.object);
+    turn.scale.setScalar(1 / s.length);
+    const keep = () => {
+      s.object.updateMatrix();
+      v.set(-.15 * s.length * 1e3, s.h0 + s.body.lift, 0).applyMatrix4(s.object.matrix);
+      mid.position.copy(v).multiplyScalar(-1);
+    };
+    a = { object: c, info: { id: f.key }, update(dt) { s.update(dt); keep(); }, setMotion() { }, dispose() { s.dispose(); }, mesh: { mouth() { }, mouthMax: 0 } };
+    s.update(1 / 60); keep();
+  }
+  live.add(a);
+  const g = new THREE.Group();
+  g.add(c);
+  g.traverse(o => { o.frustumCulled = false; });
+  g.userData = { fish: f, actor: a };
+  return g;
+}
 export async function buildFish(f, motion = 'swim') {
+  if (OTHER[f.key]) return buildOther(f);
   await loadFish(f);
   if (!KIT.fishStats(f.key)) { cache.delete(f.key); await loadFish(f); }
   const a = KIT.createFish(f.key, 100);
