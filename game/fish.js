@@ -171,6 +171,8 @@ async function buildOther(f) {
   g.add(c);
   g.traverse(o => { o.frustumCulled = false; });
   g.userData = { fish: f, actor: a };
+  if (kind === 'squid') g.userData.tilt = .55;     // 釣った後の画面で斜め上から見せる
+  else g.userData.big = 1;                         // エビは少し小さめに見せる
   return g;
 }
 export async function buildFish(f, motion = 'swim') {

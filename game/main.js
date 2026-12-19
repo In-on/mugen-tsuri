@@ -1044,7 +1044,7 @@ function renderRV(dt) {
     if (!rvDrag) { rvYaw += rvVel * dt; rvVel *= Math.exp(-2.5 * dt); }   // 指を離した後も少し回り続けて止まる
     const sway = rvTouched ? 0 : 1;                                    // 回したら、ひとりでに揺れるのはやめる
     rvFish.rotation.y = (1 - s) * 6.3 + (Math.sin(rvT * .7) * .45 - .2) * sway + rvYaw;
-    rvFish.rotation.x = 0;
+    rvFish.rotation.x = rvFish.userData.tilt || 0;   // イカは斜め上から見せる（回しても傾きはそのまま）
     rvFish.position.y = Math.sin(rvT * 1.3) * .04;
   }
   rvR.render(rvS, rvC);
@@ -1072,7 +1072,7 @@ function reveal(f, isNew, fanfare = true, count = 0) {
     const grp = rvFish = new THREE.Group(); rvS.add(grp); rvT = 0;
     grp.userData.big = f.r === 'LR' ? 1.35 : 1;   // 作った魚（LR）は釣った後の画面で大きめに見せる
     rvYaw = rvPitch = rvVel = 0; rvDrag = null; rvMoved = rvTouched = false;
-    buildFish(f).then(m => grp.add(m)).catch(() => { });
+    buildFish(f).then(m => { grp.add(m); if (m.userData.big) grp.userData.big = m.userData.big; if (m.userData.tilt) grp.userData.tilt = m.userData.tilt; }).catch(() => { });   // イカ・エビは見せ方を変える
     rv.querySelector('.stars').innerHTML = Array.from({ length: RARITY[f.r].star }, (_, i) => `<i style="animation-delay:${.15 + i * .12}s">★</i>`).join('');
     rv.querySelector('.rk').textContent = f.r;
     rv.querySelector('.nm').textContent = f.name;
