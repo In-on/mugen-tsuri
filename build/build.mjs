@@ -10,6 +10,7 @@ await esbuild.build({
 });
 cpSync('../game/index.html', out + '/index.html');
 cpSync('../game/assets/scene.glb', out + '/assets/scene.glb');
+rmSync(out + '/assets/tex', { recursive: true, force: true }); cpSync('../game/assets/tex', out + '/assets/tex', { recursive: true });   // 写真の質感（Poly Haven, CC0）
 rmSync(out + '/fish', { recursive: true, force: true }); rmSync(out + '/thumbs', { recursive: true, force: true });
 cpSync('../game/fish', out + '/fish', { recursive: true });
 cpSync('../game/thumbs', out + '/thumbs', { recursive: true });

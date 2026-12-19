@@ -15,6 +15,7 @@ https://in-on.github.io/mugen-tsuri/ をスマホのブラウザで開くと遊�
 - `blender/build_scene.py` … 以前の幻想的な湖の釣り場（今は使っていない）
 - `blender/thumbs.py` … 図鑑用の魚サムネイルを Blender で描画
 - `build/fetch-fish.mjs` … 魚モデルを `game/fish/v2/` に取得
+- `game/assets/tex/`・`blender/assets/` … [Poly Haven](https://polyhaven.com) の写真の質感（CC0）。地面・草・苔岩・木の皮・桟橋の板の写真、葉（island_tree_02 の葉を切り抜いて並べた葉のかたまり）、岩の形（rock_moss_set_01 を軽くしたもの）
 - `game/fish-kit.js` … なちゃっと水族館の Fish Kit（CC0）。魚のヒレ・尾の整形、半透明のヒレ、泳ぐ動きを担当
 - `game/squid-kit.js`・`game/shrimp-kit.js`・`game/fish/other/` … なちゃっと水族館の Squid & Shrimp Kit（CC0）。LR のアオリイカ・コウイカ・テナガエビ・レッドビーシュリンプの形と動き
 - `build/build.mjs` … `game/` を1本のJSへまとめて `docs/` に出力

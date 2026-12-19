@@ -57,6 +57,8 @@ gold = mat("Gold", (0.9, 0.65, 0.2), 0.3, 1.0)
 glass = mat("LampGlass", (1.0, 0.85, 0.5), 0.1)
 terrainM = mat("Terrain", (1, 1, 1), 0.95, vcol=True)
 vegM = mat("Veg", (1, 1, 1), 0.9, vcol=True)          # 木・茂み（片面）
+barkM = mat("Bark", (1, 1, 1), 0.95, vcol=True)       # 幹と枝（ゲーム側で木の皮の写真を貼る）
+leafM = mat("Leaf", (1, 1, 1), 0.8, vcol=True)        # 葉のかたまり（葉の写真を切り抜いた板。ゲーム側で葉の絵を貼る）
 vegDS = mat("VegDS", (1, 1, 1), 0.9, vcol=True)       # シダ・草・花びら（両面）
 rockM = mat("Rock", (1, 1, 1), 0.95, vcol=True)
 crystalM = mat("Crystal", (0.45, 0.6, 1.0), 0.15)
@@ -75,7 +77,7 @@ def fbm(x, y, o=4):
 # ---- 頂点カラー付きメッシュを組み立てる小道具 ----
 class VB:
     def __init__(self, name):
-        self.name = name; self.bm = bmesh.new(); self.col = self.bm.loops.layers.color.new("Col")
+        self.name = name; self.bm = bmesh.new(); self.col = self.bm.loops.layers.color.new("Col"); self.uv = None
     def paint(self, faces, color, per_vert=True):
         cache = {}
         for f in faces:
@@ -113,10 +115,20 @@ class VB:
             a, b = vs[i]; c, d = vs[i + 1]
             fs.append(self.bm.faces.new((a, b, d, c)))
         self.bm.normal_update(); self.paint(fs, color)
-    def done(self, mat_, smooth=True, parent=None):
+    def card(self, c, up, side, w, h, u0, color):
+        # 葉の写真の板（下の辺の中央が c。up 方向へ h、横に w）。UV は葉の絵の左半分か右半分
+        if self.uv is None: self.uv = self.bm.loops.layers.uv.new("UVMap")
+        c = Vector(c); a = c - side * w / 2; b = c + side * w / 2
+        vs = [self.bm.verts.new(a), self.bm.verts.new(b), self.bm.verts.new(b + up * h), self.bm.verts.new(a + up * h)]
+        f = self.bm.faces.new(vs); f.material_index = 1
+        for l, uv in zip(f.loops, [(u0, 0), (u0 + .5, 0), (u0 + .5, 1), (u0, 1)]): l[self.uv].uv = uv
+        for l, k in zip(f.loops, [0, 0, 1, 1]): l[self.col] = (*color(k), 1)
+        return f
+    def done(self, mat_, smooth=True, parent=None, mat2=None):
         me = bpy.data.meshes.new(self.name); self.bm.normal_update(); self.bm.to_mesh(me); self.bm.free()
         for p in me.polygons: p.use_smooth = smooth
         me.materials.append(mat_)
+        if mat2: me.materials.append(mat2)
         return link(bpy.data.objects.new(self.name, me), parent)
 
 def M(loc=(0, 0, 0), rot=(0, 0, 0), s=1.0):
@@ -237,13 +249,32 @@ def lump_col(base, light, dark, seed):
     return f
 BARK = lin((92, 72, 54)); BARKD = lin((58, 46, 36)); BARKM = lin((86, 112, 52))
 def bark(co, n):
+    # 写真の木の皮に掛ける色（根元はコケで少し緑に）
     r = noise.noise(co * Vector((3, 3, .6)))
-    c = mixc(BARKD, BARK, .5 + .5 * r)
-    return mixc(c, BARKM, sm(1.4, .2, co.z) * .7)
+    c = mixc((.78, .76, .74), (1, 1, 1), .5 + .5 * r)
+    return mixc(c, (.62, .78, .45), sm(1.4, .2, co.z) * .6)
 LEAF = [(lin((74, 138, 44)), lin((168, 206, 78)), lin((30, 72, 30))),
         (lin((62, 124, 46)), lin((140, 196, 74)), lin((26, 64, 32))),
         (lin((88, 146, 40)), lin((190, 214, 86)), lin((36, 78, 28))),
         (lin((56, 112, 52)), lin((120, 180, 82)), lin((22, 56, 34)))]
+
+def leaf_cards(v, c, rr, sq, n, size, seed):
+    # 葉のかたまり：中心から外向きに、葉の写真の板を重ねて丸い樹冠にする（内側・下側ほど暗く）
+    rnd_ = random.Random(seed)
+    for i in range(n):
+        while True:
+            d = Vector((rnd_.uniform(-1, 1), rnd_.uniform(-1, 1), rnd_.uniform(-1, 1)))
+            if .2 < d.length <= 1: break
+        p = Vector((d.x * sq[0], d.y * sq[1], d.z * sq[2])) * rr * rnd_.uniform(.55, 1.0)
+        out = Vector((d.x, d.y, d.z * .6 + .35)).normalized()
+        up = (out + Vector((rnd_.uniform(-.5, .5), rnd_.uniform(-.5, .5), rnd_.uniform(-.2, .5)))).normalized()
+        side = up.cross(Vector((rnd_.uniform(-1, 1), rnd_.uniform(-1, 1), rnd_.uniform(-1, 1)))).normalized()
+        if side.length < .1: side = Vector((1, 0, 0))
+        s = size * rnd_.uniform(.8, 1.25)
+        shade = .45 + .55 * max(0, min(1, (p.length / rr) * .7 + (d.z * .5 + .5) * .5))
+        tint = (rnd_.uniform(.85, 1.0), rnd_.uniform(.92, 1.05), rnd_.uniform(.8, .95))
+        col = lambda k, sh=shade, t=tint: tuple(min(1, t[j] * sh * (1.0 if k else .78)) for j in range(3))
+        v.card(c + p - up * s * .35, up, side, s, s, rnd_.choice((0, .5)), col)
 
 def make_tree(name, h, seed, sub=2):
     random.seed(seed); v = VB(name)
@@ -270,14 +301,12 @@ def make_tree(name, h, seed, sub=2):
         mid = (base + tip) / 2 + Vector((0, 0, L * .12))
         v.seg(base, mid, r0 * .42, r0 * .26, bark, 6); v.seg(mid, tip, r0 * .26, r0 * .1, bark, 5)
         ends.append(tip)
-    base_c, light_c, dark_c = LEAF[seed % len(LEAF)]
     for k, e in enumerate(ends):
         for q in range(2 if k == 0 else 1):
             rr = h * random.uniform(.17, .23) * (1.1 if k == 0 else 1)
             off = Vector((random.uniform(-1, 1), random.uniform(-1, 1), random.uniform(-.2, .6))) * rr * .6
-            v.ico(rr, M(e + off, (random.uniform(0, 3), 0, random.uniform(0, 3)), (1, 1, random.uniform(.7, .85))),
-                  lump_col(base_c, light_c, dark_c, seed + k), sub=sub, rough=.2 if sub > 1 else .12, seed=seed * 3 + k * 7 + q, freq=1.5)
-    return v.done(vegM, True)
+            leaf_cards(v, e + off, rr, (1, 1, random.uniform(.7, .85)), 85 if sub > 1 else 30, h * (.125 if sub > 1 else .19), seed * 3 + k * 7 + q)
+    return v.done(barkM, True, mat2=leafM)
 
 def make_bush(name, seed, s=1.0, flowers=None):
     random.seed(seed); v = VB(name)
@@ -287,14 +316,14 @@ def make_bush(name, seed, s=1.0, flowers=None):
         a = random.uniform(0, 6.28); d = random.uniform(0, .6) * s
         rr = random.uniform(.45, .8) * s
         c = Vector((math.cos(a) * d, math.sin(a) * d, rr * .55))
-        v.ico(rr, M(c, (random.uniform(0, 3), 0, 0), (1, 1, .8)), lump_col(base_c, light_c, dark_c, seed + k), sub=2, rough=.22, seed=seed + k, freq=1.8)
+        leaf_cards(v, c, rr, (1, 1, .8), 26, .7 * s, seed * 5 + k)
         tops.append((c, rr))
     if flowers:
         for k in range(14):
             c, rr = random.choice(tops); a = random.uniform(0, 6.28); el = random.uniform(.1, 1.1)
             p = c + Vector((math.cos(a) * math.cos(el), math.sin(a) * math.cos(el), math.sin(el))) * rr * .95
             v.ico(.06 * s, M(p), flowers, sub=1, rough=0)
-    return v.done(vegM, True)
+    return v.done(vegM, True, mat2=leafM)
 
 def make_fern(name, seed, s=1.0):
     random.seed(seed); v = VB(name)
@@ -356,7 +385,41 @@ def make_daisy(name, seed):
         v.ico(.014, M((x, y, hh + .01)), yel, sub=1, rough=0)
     return v.done(vegDS, True)
 
+import os
+_ROCKSRC = []
+def rock_sources():
+    # Poly Haven の苔岩セット（CC0）の形を読み込み、軽くして使う（質感はゲーム側で写真を貼る）
+    if _ROCKSRC: return _ROCKSRC
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "rock_moss_set_01_1k.gltf"))
+    for o in [o for o in bpy.data.objects if o not in before]:
+        if o.type != 'MESH': continue
+        me = o.data.copy(); mw = o.matrix_world.copy()
+        tmp = bpy.data.objects.new("tmp", me); scn.collection.objects.link(tmp); tmp.matrix_world = mw
+        md = tmp.modifiers.new("d", 'DECIMATE'); md.ratio = 320 / max(1, len(me.polygons))
+        bpy.context.view_layer.objects.active = tmp; tmp.select_set(True)
+        bpy.ops.object.modifier_apply(modifier="d"); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        bm = bmesh.new(); bm.from_mesh(tmp.data)
+        vs = [v.co.copy() for v in bm.verts]; c = sum(vs, Vector()) / len(vs)
+        zmin = min(v.z for v in vs); ext = max(max(abs(v.x - c.x), abs(v.y - c.y)) for v in vs)
+        for v in bm.verts: v.co = Vector(((v.co.x - c.x) / ext, (v.co.y - c.y) / ext, (v.co.z - zmin) / ext - .25))
+        _ROCKSRC.append(bm)
+        bpy.data.objects.remove(tmp, do_unlink=True)
+    for o in [o for o in bpy.data.objects if o not in before]: bpy.data.objects.remove(o, do_unlink=True)
+    return _ROCKSRC
+
 def make_rock(name, seed, sub=2):
+    random.seed(seed); v = VB(name)
+    src = rock_sources()[seed % len(rock_sources())]
+    v.bm.free(); v.bm = src.copy(); v.col = v.bm.loops.layers.color.new("Col")
+    for uvl in list(v.bm.loops.layers.uv): v.bm.loops.layers.uv.remove(uvl)
+    def rcp(co, n):
+        r = noise.noise(co * 2.2 + Vector((seed, 0, 0)))
+        return mixc((.42, .42, .40), (.62, .62, .58), .5 + .5 * r)
+    v.bm.normal_update(); v.paint(v.bm.faces, rcp)
+    return v.done(rockM, True)
+
+def make_rock_old(name, seed, sub=2):
     random.seed(seed); v = VB(name)
     def rc(co, n):
         r = noise.noise(co * 2.2 + Vector((seed, 0, 0)))
@@ -414,7 +477,7 @@ GRASSES = [lib(make_grass(f"GrassV{i}", 400 + i, s)) for i, s in enumerate([1.0,
 REEDS = [lib(make_grass("ReedV0", 450, 1.0, True)), lib(make_grass("ReedV1", 451, 1.2, True))]
 LUPINES = [lib(make_lupine("LupineV0", 500, lin((150, 112, 230)))), lib(make_lupine("LupineV1", 501, lin((176, 132, 240))))]
 DAISIES = [lib(make_daisy("DaisyV0", 550))]
-ROCKS = [lib(make_rock(f"RockV{i}", 600 + i)) for i in range(5)]
+ROCKS = [lib(make_rock(f"RockV{i}", 600 + i)) for i in range(6)]
 LILIES = [lib(make_lily(f"LilyV{i}", 700 + i)) for i in range(2)]
 
 GROUPS = {}

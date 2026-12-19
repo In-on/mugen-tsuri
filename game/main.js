@@ -27,11 +27,11 @@ const PR_MAX = Math.min(devicePixelRatio, 1.4);
 let prK = PR_MAX;
 renderer.setPixelRatio(prK);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
 const scene = new THREE.Scene();
-const FOGC = 0xcfe2d0;
-scene.fog = new THREE.FogExp2(FOGC, .0105);
+const FOGC = 0xb9cdd0;
+scene.fog = new THREE.FogExp2(FOGC, .0072);
 const camera = new THREE.PerspectiveCamera(62, 1, .08, 3200);
 // プレイヤー（rig）の子にカメラ。rig を動かすと釣り場を移動できる
 const rig = new THREE.Group(); scene.add(rig); rig.add(camera);
@@ -92,18 +92,18 @@ function waterNormals() {
 }
 const water = new Water(new THREE.PlaneGeometry(6000, 6000), {
   textureWidth: 512, textureHeight: 512, waterNormals: waterNormals(), sunDirection: sun.clone(),
-  sunColor: 0xfff2d6, waterColor: 0x0fa6a2, distortionScale: 1.1, fog: true, alpha: 1,
+  sunColor: 0xfff2d6, waterColor: 0x15444a, distortionScale: .45, fog: true, alpha: 1,
 });
 water.rotation.x = -Math.PI / 2;
 // 透き通った青緑の湖に見えるよう、反射を弱めて水の色を出す
 water.material.fragmentShader = water.material.fragmentShader
-  .replace('vec3 scatter = max( 0.0, dot( surfaceNormal, eyeDirection ) ) * waterColor;', 'vec3 scatter = ( 0.45 + 0.35 * max( 0.0, dot( surfaceNormal, eyeDirection ) ) ) * waterColor;')
-  .replace('float rf0 = 0.3;', 'float rf0 = 0.12;')
-  .replace('float reflectance = rf0 + ( 1.0 - rf0 ) * pow( ( 1.0 - theta ), 5.0 );', 'float reflectance = ( rf0 + ( 1.0 - rf0 ) * pow( ( 1.0 - theta ), 4.0 ) ) * 0.85;')
+  .replace('vec3 scatter = max( 0.0, dot( surfaceNormal, eyeDirection ) ) * waterColor;', 'vec3 scatter = ( 0.35 + 0.25 * max( 0.0, dot( surfaceNormal, eyeDirection ) ) ) * waterColor;')
+  .replace('float rf0 = 0.3;', 'float rf0 = 0.04;')
+  .replace('float reflectance = rf0 + ( 1.0 - rf0 ) * pow( ( 1.0 - theta ), 5.0 );', 'float reflectance = rf0 + ( 1.0 - rf0 ) * pow( ( 1.0 - theta ), 5.0 );')
   // 透き通った水：正面は湖底が見え、斜めになるほど森が映る
-  .replace('gl_FragColor = vec4( outgoingLight, alpha );', 'gl_FragColor = vec4( outgoingLight, clamp( alpha * ( 0.3 + reflectance * 1.15 ) + length( specularLight ) * 0.3, 0.0, 1.0 ) );');
+  .replace('gl_FragColor = vec4( outgoingLight, alpha );', 'gl_FragColor = vec4( outgoingLight, clamp( alpha * ( 0.74 + reflectance * 1.2 ) + length( specularLight ) * 0.3, 0.0, 1.0 ) );');
 water.material.transparent = true;
-water.material.uniforms.size.value = 1.4;
+water.material.uniforms.size.value = 2.6;
 scene.add(water);
 
 // clouds
@@ -205,7 +205,7 @@ for (let i = 0; i < MN; i++) {
   const c = new THREE.Color().setHSL(Math.random() < .75 ? rnd(.11, .17) : rnd(.22, .3), .75, .8); mCol.set([c.r, c.g, c.b], i * 3); mSeed.push(rnd(0, 6.28));
 }
 const mGeo = new THREE.BufferGeometry(); mGeo.setAttribute('position', new THREE.BufferAttribute(mPos, 3)); mGeo.setAttribute('color', new THREE.BufferAttribute(mCol, 3));
-const motes = new THREE.Points(mGeo, new THREE.PointsMaterial({ size: .2, map: radialTex0(), vertexColors: true, transparent: true, opacity: .85, depthWrite: false, blending: THREE.AdditiveBlending }));
+const motes = new THREE.Points(mGeo, new THREE.PointsMaterial({ size: .09, map: radialTex0(), vertexColors: true, transparent: true, opacity: .35, depthWrite: false, blending: THREE.AdditiveBlending }));
 scene.add(motes);
 // 木漏れ日：太陽の方向にのびる、やわらかい光の柱
 const beamMat = new THREE.ShaderMaterial({
@@ -253,6 +253,78 @@ function radialTex0() {
   const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
   g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.3, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
   return new THREE.CanvasTexture(c);
+}
+
+// ---------------- 写真の質感（Poly Haven, CC0）----------------
+// 地面・岩・木の皮・桟橋の板は、写真のテクスチャを世界座標で3方向から貼る（UV なしでも継ぎ目なく貼れる）
+const texL = new THREE.TextureLoader();
+const TEX = {};
+function tex(k, srgb) {
+  const key = k + (srgb ? 's' : '');
+  if (TEX[key]) return TEX[key];
+  const t = texL.load('assets/tex/' + k + '.webp');
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  return TEX[key] = t;
+}
+const LEAVES = (() => { const t = texL.load('assets/tex/leaves.webp'); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; })();
+// layers: [[名前, 1m あたりの繰り返し], ...]（最大3枚）。mode: 0=1枚, 1=地形（草・土・崖を色と傾きで選ぶ）
+function photoMat(m, layers, mode, shade, wind = 0) {
+  const U = { uShade: { value: shade } };
+  layers.forEach(([k, sc], i) => { U['tD' + i] = { value: tex(k + '_d', true) }; U['tN' + i] = { value: tex(k + '_n', false) }; U['tS' + i] = { value: sc }; });
+  m.vertexColors = true; m.roughness = 1; m.metalness = 0; m.map = null; m.flatShading = false;
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U);
+    if (wind) sh.uniforms.uTime = windU;
+    sh.vertexShader = 'varying vec3 vTP;varying vec3 vTN;\n' + (wind ? 'uniform float uTime;\n' : '') + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      #ifdef USE_INSTANCING
+        mat4 tM = modelMatrix * instanceMatrix;
+      #else
+        mat4 tM = modelMatrix;
+      #endif
+      vTP = (tM * vec4(transformed, 1.)).xyz; vTN = normalize(mat3(tM) * objectNormal);`);
+    let decl = 'varying vec3 vTP;varying vec3 vTN;uniform float uShade;\n';
+    layers.forEach((_, i) => { decl += `uniform sampler2D tD${i};uniform sampler2D tN${i};uniform float tS${i};\n`; });
+    decl += `vec4 triC(sampler2D t,vec3 p,vec3 w){return texture2D(t,p.zy)*w.x+texture2D(t,p.xz)*w.y+texture2D(t,p.xy)*w.z;}
+      vec3 triN(sampler2D t,vec3 p,vec3 n,vec3 w){
+        vec3 a=texture2D(t,p.zy).xyz*2.-1.,b=texture2D(t,p.xz).xyz*2.-1.,c=texture2D(t,p.xy).xyz*2.-1.;
+        a=vec3(a.xy+n.zy,abs(a.z)*n.x);b=vec3(b.xy+n.xz,abs(b.z)*n.y);c=vec3(c.xy+n.xy,abs(c.z)*n.z);
+        return normalize(a.zyx*w.x+b.xzy*w.y+c.xyz*w.z);}
+      float lum3(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}\n`;
+    let body;
+    if (mode === 1) body = `
+      vec3 vc = diffuseColor.rgb; float gsum = vc.r + vc.g + vc.b + 1e-4;
+      float slope = 1. - abs(vTN.y);
+      float wC = smoothstep(.24, .46, slope);
+      float wG = smoothstep(.355, .40, vc.g / gsum) * (1. - wC);
+      float wD = max(0., 1. - wC - wG);
+      vec3 pw = pow(abs(vTN), vec3(4.)); pw /= pw.x + pw.y + pw.z;
+      vec3 c0 = triC(tD0, vTP * tS0, pw).rgb, c1 = triC(tD1, vTP * tS1, pw).rgb, c2 = triC(tD2, vTP * tS2, pw).rgb;
+      vec3 tc = c0 * vec3(.88, 1.06, .78) * wG + c1 * wD + c2 * wC;
+      diffuseColor.rgb = tc * clamp(lum3(vc) * uShade, .35, 1.35);
+      diffuseColor.rgb *= mix(vec3(.28, .46, .44), vec3(1.), smoothstep(-1.6, .05, vTP.y));   // 水の中の湖底は青緑に沈む
+      vec3 tnW = normalize(triN(tN0, vTP * tS0, vTN, pw) * wG + triN(tN1, vTP * tS1, vTN, pw) * wD + triN(tN2, vTP * tS2, vTN, pw) * wC);`;
+    else body = `
+      vec3 vc = diffuseColor.rgb;
+      vec3 pw = pow(abs(vTN), vec3(4.)); pw /= pw.x + pw.y + pw.z;
+      diffuseColor.rgb = triC(tD0, vTP * tS0, pw).rgb * clamp(vc * uShade, .3, 1.5);
+      vec3 tnW = triN(tN0, vTP * tS0, vTN, pw);`;
+    sh.fragmentShader = decl + sh.fragmentShader
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + body)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize((viewMatrix * vec4(tnW, 0.)).xyz) * (gl_FrontFacing ? 1. : -1.);');
+    if (wind) sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        vec3 ip = instanceMatrix[3].xyz;
+      #else
+        vec3 ip = vec3(0.);
+      #endif
+      float hh = max(position.y, 0.); hh *= hh;
+      transformed.x += sin(uTime * 1.3 + ip.x * .31 + ip.z * .23) * ${wind} * hh;
+      transformed.z += cos(uTime * 1.05 + ip.x * .17) * ${wind * .6} * hh;`);
+  };
+  m.customProgramCacheKey = () => 'photo' + layers.map(l => l[0]).join() + mode + wind;
+  m.needsUpdate = true;
+  return m;
 }
 
 // ---------------- load Blender scene ----------------
@@ -333,14 +405,23 @@ const loaded = new Promise((res, rej) => {
       if (!o.isMesh) return;
       const n = o.material.name;
       if (n.startsWith('Wood')) {
-        if (!o.geometry.attributes.uv) boxUV(o.geometry);
+        // 桟橋の板：写真の古い板。1枚ずつ少し色を変える
         const m = o.material.clone();
-        m.map = WOOD; m.roughness = .9; m.metalness = 0;
-        m.color.setHSL(.07, rnd(.12, .25), n === 'WoodDark' ? rnd(.32, .4) : rnd(.62, .74));
+        photoMat(m, [['plank', .55]], 0, n === 'WoodDark' ? .62 : 1.05);
+        m.color.setRGB(1, rnd(.78, .86), rnd(.6, .7)).multiplyScalar(rnd(.85, 1));
         o.material = m;
       }
       const ga = o.geometry.attributes; if (ga.color_1) o.geometry.setAttribute('color', ga.color_1);
-      if (['Terrain', 'Veg', 'VegDS', 'Rock'].includes(n) && !o.material.userData.done) {
+      if (n === 'Terrain' && !o.material.userData.done) { o.material.userData.done = true; photoMat(o.material, [['grass', .32], ['ground', .3], ['rock', .2]], 1, 2.6); }
+      if (n === 'Rock' && !o.material.userData.done) { o.material.userData.done = true; photoMat(o.material, [['rock', .35]], 0, 1.7); }
+      if (n === 'Bark' && !o.material.userData.done) { o.material.userData.done = true; photoMat(o.material, [['bark', .55]], 0, .72); }
+      if (n === 'Leaf' && !o.material.userData.done) {
+        const m = o.material; m.userData.done = true;
+        m.map = LEAVES; m.vertexColors = true; m.alphaTest = .5; m.side = THREE.DoubleSide; m.roughness = .75; m.metalness = 0;
+        m.color.set(0xffffff); addWind(m, .00035); m.needsUpdate = true;
+        o.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: LEAVES, alphaTest: .5 });
+      }
+      if (['Veg', 'VegDS'].includes(n) && !o.material.userData.done) {
         const m = o.material; m.userData.done = true;
         m.vertexColors = true; m.roughness = 1; m.metalness = 0; m.flatShading = false;
         if (n === 'VegDS') { m.side = THREE.DoubleSide; addWind(m, .09); }
@@ -352,6 +433,7 @@ const loaded = new Promise((res, rej) => {
       if (n === 'LampGlass') { o.material.emissive = new THREE.Color(0xffb85a); o.material.emissiveIntensity = 3; lamp = o.material; }
       if (n === 'Crystal') {
         o.material = crystalMat = new THREE.MeshStandardMaterial({ color: 0x5f7dff, emissive: 0x4a2fd8, emissiveIntensity: .8, roughness: .1, metalness: .3, transparent: true, opacity: .88, flatShading: true });
+        o.visible = false;   // 本物らしい森にするため、光るクリスタルは出さない
       }
       if (n === 'Waterfall') { o.material = FALL; o.renderOrder = 2; falls.push(o); }
     });
@@ -360,7 +442,7 @@ const loaded = new Promise((res, rej) => {
     root.traverse(o => {
       if (o.name.startsWith('CGlow')) {
         const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0x9d86ff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: .6 }));
-        const k = (o.userData && o.userData.s) || 1; s.position.copy(wp(o)); s.scale.setScalar(5 * k); s.userData.base = 5 * k; scene.add(s); crystGlows.push(s);
+        const k = (o.userData && o.userData.s) || 1; s.position.copy(wp(o)); s.scale.setScalar(5 * k); s.userData.base = 5 * k; s.visible = false; scene.add(s); crystGlows.push(s);
       }
       if (/^Spot\d$/.test(o.name)) { const i = +o.name[4]; SPOTS[i] = Object.assign(SPOTS[i] || {}, { pos: wp(o), dmax: o.userData.dmax || 30 }); }
       if (/^Look\d$/.test(o.name)) { const i = +o.name[4]; SPOTS[i] = Object.assign(SPOTS[i] || {}, { look: wp(o) }); }
