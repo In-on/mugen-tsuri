@@ -1026,7 +1026,7 @@ let rvYaw = 0, rvPitch = 0, rvVel = 0, rvDrag = null, rvMoved = false, rvTouched
     if (!rvDrag) return;
     const dx = e.clientX - rvDrag.x, dy = e.clientY - rvDrag.y, now = performance.now(), dt = Math.max(1, now - rvDrag.t) / 1000;
     rvDrag.d += Math.abs(dx) + Math.abs(dy); if (rvDrag.d > 8) { rvMoved = true; rvTouched = true; }
-    rvYaw += dx * .012; rvPitch = Math.max(-1.45, Math.min(1.45, rvPitch + dy * .01));
+    rvYaw += dx * .012;   // 横向きのまま、左右にだけ回す（上や下からは見せない）
     rvVel = rvVel * .5 + (dx * .012 / dt) * .5;
     rvDrag.x = e.clientX; rvDrag.y = e.clientY; rvDrag.t = now;
   });
@@ -1044,7 +1044,7 @@ function renderRV(dt) {
     if (!rvDrag) { rvYaw += rvVel * dt; rvVel *= Math.exp(-2.5 * dt); }   // 指を離した後も少し回り続けて止まる
     const sway = rvTouched ? 0 : 1;                                    // 回したら、ひとりでに揺れるのはやめる
     rvFish.rotation.y = (1 - s) * 6.3 + (Math.sin(rvT * .7) * .45 - .2) * sway + rvYaw;
-    rvFish.rotation.x = Math.sin(rvT * .5) * .08 * sway + rvPitch;
+    rvFish.rotation.x = 0;
     rvFish.position.y = Math.sin(rvT * 1.3) * .04;
   }
   rvR.render(rvS, rvC);
