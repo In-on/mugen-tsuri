@@ -532,6 +532,7 @@ var FILES = {
 	kahaikinryu: "kahaikinryu", // 無限釣り用（build/fish_model.py）
 	chouzame: "chouzame", // 無限釣り用（build/fish_model.py）
 	hohojiro: "hohojiro", // 無限釣り用（build/fish_model.py）
+	betta_rose: "betta_rose", // 無限釣り用（build/fish_model.py：ヒレは1枚ずつ波打つ立体）
 	neonrainbow: "neonrainbow",
 	managatsuo: "managatsuo",
 	budai: "budai",
@@ -31936,6 +31937,20 @@ var ALL_SPECIES = [
 		"finFlutter": .004,
 		"finFlag": .02,
 		"finMove": .6
+	},
+	{
+		"name": "ハーフムーンベタ（ローズピンク）",
+		"id": "betta_rose",
+		"en": "Halfmoon betta (rose pink)",
+		"lengthCm": [5, 7],
+		"bodyHeight": .3,
+		"cruise": .25,
+		"burst": 1.2,
+		"glide": .5,
+		"hoverPitch": 0,
+		"finFlutter": .01,
+		"finFlag": .05,
+		"finMove": 1
 	},
 	{
 		"name": "ジンベエザメ",
