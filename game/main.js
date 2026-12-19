@@ -1040,7 +1040,7 @@ function renderRV(dt) {
   if (rvFish) {
     const k = Math.min(rvT / .7, 1), s = eo(k);
     const fit = Math.min(1, rvC.aspect * .8) * 1.15;
-    rvFish.scale.setScalar(s * fit);
+    rvFish.scale.setScalar(s * fit * (rvFish.userData.big || 1));
     if (!rvDrag) { rvYaw += rvVel * dt; rvVel *= Math.exp(-2.5 * dt); }   // 指を離した後も少し回り続けて止まる
     const sway = rvTouched ? 0 : 1;                                    // 回したら、ひとりでに揺れるのはやめる
     rvFish.rotation.y = (1 - s) * 6.3 + (Math.sin(rvT * .7) * .45 - .2) * sway + rvYaw;
@@ -1070,6 +1070,7 @@ function reveal(f, isNew, fanfare = true, count = 0) {
     resizeRV();
     if (rvFish) rvS.remove(rvFish);
     const grp = rvFish = new THREE.Group(); rvS.add(grp); rvT = 0;
+    grp.userData.big = f.r === 'LR' ? 1.35 : 1;   // 作った魚（LR）は釣った後の画面で大きめに見せる
     rvYaw = rvPitch = rvVel = 0; rvDrag = null; rvMoved = rvTouched = false;
     buildFish(f).then(m => grp.add(m)).catch(() => { });
     rv.querySelector('.stars').innerHTML = Array.from({ length: RARITY[f.r].star }, (_, i) => `<i style="animation-delay:${.15 + i * .12}s">★</i>`).join('');
