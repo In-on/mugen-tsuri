@@ -327,6 +327,56 @@ function photoMat(m, layers, mode, shade, wind = 0) {
   return m;
 }
 
+// ---------------- 釣り竿（本物のカーボン竿：魚が掛かるとしなる）----------------
+let rodBendT = 0, rodBendC = 0;
+const rodJoints = [];
+function corkTex() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
+  x.fillStyle = '#b48a5c'; x.fillRect(0, 0, 256, 64);
+  for (let i = 0; i < 900; i++) { const l = rnd(0, 1); x.fillStyle = `rgba(${l < .5 ? '90,60,35' : '215,180,135'},${rnd(.2, .6)})`; x.beginPath(); x.ellipse(rnd(0, 256), rnd(0, 64), rnd(.6, 2.6), rnd(.5, 1.8), rnd(0, 3), 0, 7); x.fill(); }
+  for (let i = 0; i < 9; i++) { x.fillStyle = 'rgba(80,55,30,.35)'; x.fillRect(i * 28 + rnd(0, 6), 0, 1.5, 64); }   // コルクのリングの継ぎ目
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+function buildRod(rod) {
+  // Blender の竿（まっすぐな棒）のうち、ブランクとガイドは作り直す。グリップとリールは質感だけ本物らしく
+  rod.traverse(o => {
+    if (!o.isMesh) return;
+    if (/^(RodBlank|Guide)/.test(o.name)) { o.visible = false; return; }
+    const n = o.material.name;
+    if (n === 'Cork') { o.material = new THREE.MeshStandardMaterial({ map: corkTex(), roughness: .95 }); }
+    else if (n === 'Reel') o.material = new THREE.MeshStandardMaterial({ color: 0xc9ccd2, metalness: 1, roughness: .22 });
+    else if (n === 'Iron') o.material = new THREE.MeshPhysicalMaterial({ color: 0x23262c, metalness: .6, roughness: .35, clearcoat: 1, clearcoatRoughness: .15 });
+    else if (n === 'Gold') o.material = new THREE.MeshStandardMaterial({ color: 0xc8963c, metalness: 1, roughness: .3 });
+    else if (n === 'RodBlank') o.material = new THREE.MeshPhysicalMaterial({ color: 0x15171c, metalness: .2, roughness: .3, clearcoat: 1, clearcoatRoughness: .08 });
+  });
+  const L = 2.3, N = 12, sl = L / N, r0 = .012, r1 = .0022;
+  const blankM = new THREE.MeshPhysicalMaterial({ color: 0x14161b, metalness: .25, roughness: .28, clearcoat: 1, clearcoatRoughness: .06 });
+  const chrome = new THREE.MeshStandardMaterial({ color: 0xdfe3ea, metalness: 1, roughness: .14 });
+  const ringM = new THREE.MeshStandardMaterial({ color: 0x3a3d44, metalness: .9, roughness: .2 });   // SiC リング
+  const wrapM = new THREE.MeshPhysicalMaterial({ color: 0x5a0e14, roughness: .3, clearcoat: 1, clearcoatRoughness: .05 });
+  const GUIDES = [.2, .36, .5, .62, .72, .81, .89, .955];
+  let parent = new THREE.Group(); parent.position.set(0, 0, -.15); rod.add(parent);
+  for (let i = 0; i < N; i++) {
+    const j = new THREE.Group(); j.position.z = i ? -sl : 0; parent.add(j); rodJoints.push(j);
+    const a = i / N, b = (i + 1) / N, ra = r0 + (r1 - r0) * a, rb = r0 + (r1 - r0) * b;
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rb, ra, sl + .002, 12), blankM); m.rotation.x = -Math.PI / 2; m.position.z = -sl / 2; j.add(m);
+    for (const t of GUIDES) if (t >= a && t < b) {
+      const z = -(t - a) * L, rr = .026 * (1 - t) + .0055, rt = ra + (rb - ra) * ((t - a) / (b - a));
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(rr, rr * .22, 8, 20), ringM); ring.position.set(0, -rt - .006 - rr, z); j.add(ring);
+      const frame = new THREE.Mesh(new THREE.TorusGeometry(rr * 1.22, .0011, 5, 20), chrome); frame.position.copy(ring.position); j.add(frame);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(.0011, .0014, .006 + rr * .6, 5), chrome); leg.position.set(0, -rt - .003 - rr * .3, z); j.add(leg);
+      const wrap = new THREE.Mesh(new THREE.CylinderGeometry(rt * 1.18, rt * 1.18, .018, 10), wrapM); wrap.rotation.x = -Math.PI / 2; wrap.position.z = z; j.add(wrap);
+    }
+    parent = j;
+  }
+  const tipTop = new THREE.Mesh(new THREE.TorusGeometry(.004, .0012, 6, 12), chrome); tipTop.position.set(0, -.002, -sl); parent.add(tipTop);
+  parent.add(rodTip); rodTip.position.set(0, 0, -sl);
+}
+function bendRod(dt) {
+  rodBendC += (rodBendT - rodBendC) * Math.min(1, dt * 8);
+  for (let i = 0; i < rodJoints.length; i++) { const k = i / rodJoints.length; rodJoints[i].rotation.x = -rodBendC * (.015 + .2 * k * k); }
+}
+
 // ---------------- load Blender scene ----------------
 const rodPivot = new THREE.Group();
 camera.add(rodPivot);
@@ -464,6 +514,7 @@ const loaded = new Promise((res, rej) => {
     const rod = root.getObjectByName('Rod');
     rodTip = root.getObjectByName('RodTip');
     rodPivot.add(rod); rod.position.set(0, 0, 0);
+    buildRod(rod);
     scene.add(root);
     for (const nm of ['Terrain', 'Pier', 'SpotRock']) { const g = root.getObjectByName(nm); if (g) groundMeshes.push(g); }
     setSpot(0);
@@ -490,15 +541,28 @@ function radialTex(inner = 'rgba(255,255,255,1)') {
   return new THREE.CanvasTexture(c);
 }
 const GLOW = radialTex();
+const FLOAT_GEO = (() => {
+  const P = [[0, -.3], [.035, -.285], [.07, -.24], [.1, -.17], [.118, -.08], [.122, -.01], [.116, .05], [.098, .11], [.07, .16], [.04, .19], [.016, .205], [0, .21]];
+  const g = new THREE.LatheGeometry(P.map(([r, y]) => new THREE.Vector2(r, y)), 28);
+  const pos = g.attributes.position, col = [], c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    c.set(y > .012 ? 0xe5221a : y > -.03 ? 0x111111 : 0xf3f1ea).convertSRGBToLinear();
+    col.push(c.r, c.g, c.b);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+  return g;
+})();
+const FLOAT_M = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .32, clearcoat: 1, clearcoatRoughness: .05 });
+const FLOAT_TOP = new THREE.MeshStandardMaterial({ color: 0xff6a00, emissive: 0xff4a00, emissiveIntensity: .35, roughness: .4 });
 const bobbers = [];
 function makeBobber() {
   const g = new THREE.Group();
-  const red = new THREE.MeshStandardMaterial({ color: 0xe8261a, roughness: .35, emissive: 0x400000 });
-  const wht = new THREE.MeshStandardMaterial({ color: 0xf5f5f0, roughness: .35 });
-  g.add(new THREE.Mesh(new THREE.SphereGeometry(.16, 16, 8, 0, 6.29, 0, Math.PI / 2), red));
-  g.add(new THREE.Mesh(new THREE.SphereGeometry(.16, 16, 8, 0, 6.29, Math.PI / 2, Math.PI / 2), wht));
-  const st = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, .45, 6), new THREE.MeshStandardMaterial({ color: 0xffa41c, emissive: 0x803000 }));
-  st.position.y = .28; g.add(st);
+  // 本物の玉ウキ：つやのある塗装（上が赤、黒い帯、下が白）と、蛍光オレンジのトップ
+  g.add(new THREE.Mesh(FLOAT_GEO, FLOAT_M));
+  const st = new THREE.Mesh(new THREE.CylinderGeometry(.009, .012, .34, 8), FLOAT_TOP); st.position.y = .36; g.add(st);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(.0095, 8, 6), FLOAT_TOP); cap.position.y = .53; g.add(cap);
+  const eye = new THREE.Mesh(new THREE.TorusGeometry(.014, .003, 5, 10), new THREE.MeshStandardMaterial({ color: 0xc9ccd2, metalness: 1, roughness: .25 })); eye.position.y = -.305; eye.rotation.y = Math.PI / 2; g.add(eye);
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0, fog: false }));
   glow.scale.setScalar(4); glow.position.y = .3; g.add(glow);
   const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(26 * 3), 3));
@@ -520,6 +584,10 @@ const parts = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: .22, map: 
 parts.frustumCulled = false; scene.add(parts);
 let pIdx = 0;
 function spray(p, n, col = new THREE.Color(1, 1, 1), spd = 3, up = 4) {
+  const white = col.r > .95 && col.g > .95 && col.b > .95;
+  splashWater(p, white ? n * 2 : n, spd * .8, up);
+  if (white) return;
+  n = Math.ceil(n * .6);   // 色つき（レア度の光）は少なめに重ねる
   for (let i = 0; i < n; i++) {
     const k = pIdx++ % PN;
     pPos[k * 3] = p.x + rnd(-.2, .2); pPos[k * 3 + 1] = p.y + .05; pPos[k * 3 + 2] = p.z + rnd(-.2, .2);
@@ -527,11 +595,73 @@ function spray(p, n, col = new THREE.Color(1, 1, 1), spd = 3, up = 4) {
     pCol[k * 3] = col.r; pCol[k * 3 + 1] = col.g; pCol[k * 3 + 2] = col.b; pLife[k] = rnd(.6, 1.3);
   }
 }
-// ripples
+// 本物の水しぶき：光らない水滴（重力で落ちる）と、水面に広がって消える白い泡
+function dropTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  const g = x.createRadialGradient(28, 26, 0, 32, 32, 30);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.35, 'rgba(235,245,250,.85)'); g.addColorStop(.75, 'rgba(200,220,230,.35)'); g.addColorStop(1, 'rgba(200,220,230,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
+}
+function foamTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  for (let i = 0; i < 160; i++) {
+    const a = rnd(0, 6.28), d = Math.pow(rnd(0, 1), .7) * 50, r = rnd(2, 9);
+    const g = x.createRadialGradient(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 0, 64 + Math.cos(a) * d, 64 + Math.sin(a) * d, r);
+    g.addColorStop(0, `rgba(255,255,255,${rnd(.25, .7)})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.beginPath(); x.arc(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, r, 0, 7); x.fill();
+  }
+  return new THREE.CanvasTexture(c);
+}
+const DN = 700, dPos = new Float32Array(DN * 3), dVel = [], dLife = new Float32Array(DN);
+for (let i = 0; i < DN; i++) { dVel.push(new THREE.Vector3()); dPos[i * 3 + 1] = -999; }
+const dGeo = new THREE.BufferGeometry(); dGeo.setAttribute('position', new THREE.BufferAttribute(dPos, 3));
+const drops = new THREE.Points(dGeo, new THREE.PointsMaterial({ size: .06, map: dropTex(), color: 0xeef6fa, transparent: true, opacity: .85, depthWrite: false }));
+drops.frustumCulled = false; scene.add(drops);
+// 泡は水面にぺたりと浮かぶ板（広がりながら消える）
+const FOAM_T = foamTex(), FOAM_G = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), foams = [];
+let dIdx = 0;
+function splashWater(p, n, spd, up) {
+  for (let i = 0; i < n; i++) {
+    const k = dIdx++ % DN, a = rnd(0, 6.28), h = Math.pow(rnd(0, 1), .6);
+    dPos[k * 3] = p.x + Math.cos(a) * rnd(0, .12); dPos[k * 3 + 1] = p.y + .03; dPos[k * 3 + 2] = p.z + Math.sin(a) * rnd(0, .12);
+    dVel[k].set(Math.cos(a) * spd * (1.1 - h * .7) * rnd(.3, 1), up * (.35 + h * .9), Math.sin(a) * spd * (1.1 - h * .7) * rnd(.3, 1));
+    dLife[k] = 2.5;
+  }
+  if (foams.length < 24 && n >= 8) {
+    const m = new THREE.Mesh(FOAM_G, new THREE.MeshBasicMaterial({ map: FOAM_T, transparent: true, opacity: .7, depthWrite: false }));
+    m.position.set(p.x, .035, p.z); m.rotation.y = rnd(0, 6.28); scene.add(m);
+    foams.push({ m, t: 0, s: .5 + Math.min(2.2, n / 40) * (.5 + spd * .2) });
+  }
+}
+function updateSplash(dt) {
+  for (let i = 0; i < DN; i++) {
+    if (dLife[i] <= 0) continue;
+    dLife[i] -= dt; const v = dVel[i]; v.y -= 9.8 * dt; v.multiplyScalar(1 - dt * .4);
+    dPos[i * 3] += v.x * dt; dPos[i * 3 + 1] += v.y * dt; dPos[i * 3 + 2] += v.z * dt;
+    if (dPos[i * 3 + 1] < 0) {   // 水面に落ちたら、ときどき小さな波紋
+      if (Math.random() < .05) ripple(new THREE.Vector3(dPos[i * 3], 0, dPos[i * 3 + 2]), .25);
+      dPos[i * 3 + 1] = -999; dLife[i] = 0;
+    }
+  }
+  dGeo.attributes.position.needsUpdate = true;
+  for (const f of [...foams]) {
+    f.t += dt; f.m.scale.setScalar(f.s * (1 + f.t * .5)); f.m.material.opacity = .7 * Math.max(0, 1 - f.t / 2.4);
+    if (f.t > 2.4) { scene.remove(f.m); f.m.material.dispose(); foams.splice(foams.indexOf(f), 1); }
+  }
+}
+// ripples（やわらかい輪の波紋）
+function ringTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  const g = x.createRadialGradient(64, 64, 40, 64, 64, 63);
+  g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.55, 'rgba(255,255,255,.55)'); g.addColorStop(.7, 'rgba(255,255,255,.15)'); g.addColorStop(.85, 'rgba(255,255,255,.4)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c);
+}
 const ripples = [];
-const ripM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .5, depthWrite: false });
+const ripM = new THREE.MeshBasicMaterial({ map: ringTex(), color: 0xffffff, transparent: true, opacity: .5, depthWrite: false });
+const RIPG = new THREE.PlaneGeometry(2.2, 2.2);
 function ripple(p, big = 1) {
-  const m = new THREE.Mesh(new THREE.RingGeometry(.9, 1, 48), ripM.clone());
+  if (ripples.length > 40) return;
+  const m = new THREE.Mesh(RIPG, ripM.clone());
   m.rotation.x = -Math.PI / 2; m.position.set(p.x, .03, p.z); scene.add(m);
   ripples.push({ m, t: 0, big });
 }
@@ -752,6 +882,7 @@ function loop() {
   for (let i = 0; i < MN; i++) { const s = mSeed[i]; mPos[i * 3] += Math.sin(T * .3 + s) * dt * .4; mPos[i * 3 + 1] += Math.cos(T * .4 + s * 2) * dt * .25; }
   mGeo.attributes.position.needsUpdate = true; motes.material.opacity = .6 + .25 * Math.sin(T * 2);
   // bobbers & lines
+  bendRod(dt);
   camera.updateMatrixWorld(true);
   if (rodTip) rodTip.getWorldPosition(tipW);
   for (const b of bobbers) {
@@ -769,6 +900,7 @@ function loop() {
     }
     b.line.geometry.attributes.position.needsUpdate = true; b.line.visible = true;
   }
+  updateSplash(dt);
   // particles
   for (let i = 0; i < PN; i++) {
     if (pLife[i] <= 0) continue;
@@ -778,8 +910,8 @@ function loop() {
   }
   pGeo.attributes.position.needsUpdate = true; pGeo.attributes.color.needsUpdate = true;
   for (const r of [...ripples]) {
-    r.t += dt; const s = .3 + r.t * 1.5 * r.big; r.m.scale.setScalar(s); r.m.material.opacity = .4 * (1 - r.t / 1.6);
-    if (r.t > 1.6) { scene.remove(r.m); r.m.geometry.dispose(); ripples.splice(ripples.indexOf(r), 1); }
+    r.t += dt; const s = .3 + r.t * 1.5 * r.big; r.m.scale.setScalar(s); r.m.material.opacity = .32 * (1 - r.t / 1.6) * Math.min(1, r.big);
+    if (r.t > 1.6) { scene.remove(r.m); r.m.material.dispose(); ripples.splice(ripples.indexOf(r), 1); }
   }
   twU.t.value = T;
   updateFish(dt);
@@ -868,7 +1000,7 @@ async function bite(b, col, big = 0) {
     // 大物：竿が強く引き込まれ、ドラグが鳴る
     SFX.drag(.9 + big * .3, 1); SFX.splash(.9 + big * .3); shake = 1.3 + big * .3; vib([80, 30, 200]);
     spray(b.pos, 60 + big * 30, col, 2.5, 5); ripple(b.pos, 2.5); shockwave(b.pos, col, 10 + big * 6);
-    await tween(.35, k => { rodPivot.rotation.x = ROD.x - .55 * Math.sin(Math.PI * k) + Math.sin(k * 50) * .04; camLean = .25 * Math.sin(Math.PI * k); });
+    await tween(.35, k => { rodPivot.rotation.x = ROD.x - .55 * Math.sin(Math.PI * k) + Math.sin(k * 50) * .04; camLean = .25 * Math.sin(Math.PI * k); rodBendT = .9 * Math.sin(Math.PI * k); });
   }
 }
 function glowTo(b, col, op = 1) {
@@ -903,6 +1035,7 @@ async function reelAndJump(b, f, first, many = false, fmP = prepFish(f, 'air')) 
   await tween(tot, (k, raw) => {
     rodPivot.rotation.x = ROD.x - .25 + Math.sin(T * 30) * .03 * (1 + ri * .4);
     rodPivot.rotation.z = ROD.z + Math.sin(T * 7) * .06;
+    rodBendT = .75 + ri * .12 + Math.sin(T * 11) * .12;   // 魚に引かれて竿がしなる
     b.pos.x = THREE.MathUtils.lerp(p0.x, p1.x, k) + Math.sin(T * 9) * .3; b.pos.z = THREE.MathUtils.lerp(p0.z, p1.z, k);
     b.pos.y = -.1 + Math.sin(T * 14) * .05;
     if (Math.random() < .5) spray(b.pos, 1, colOf(first), 1, 2);
@@ -919,7 +1052,7 @@ async function reelAndJump(b, f, first, many = false, fmP = prepFish(f, 'air')) 
     }
   }, t => t);
   if (r === 'LR' && first === r) { pillarMat.uniforms.rb.value = 1; edge(rc(r), true, true); }
-  rodPivot.rotation.z = ROD.z;
+  rodPivot.rotation.z = ROD.z; rodBendT = 0;
   // fish jump!
   b.g.visible = false; b.state = 'off';
   jumpFish = new THREE.Group();
@@ -1315,4 +1448,4 @@ renderer.setAnimationLoop(loop);
 loaded.then(() => { $('load').textContent = '釣り場を準備中… 99%'; return warmUp(); }).then(() => { $('load').style.display = 'none'; $('go').style.display = ''; })
   .catch(e => { $('load').textContent = '読み込みに失敗しました: ' + e.message; });
 // 確認用（?debug のときだけ中身を見られるようにする）
-if (/[?&]debug/.test(location.search)) window.__g = { THREE, scene, camera, rig, clock, step: n => { const g = clock.getDelta; clock.getDelta = () => .05; for (let i = 0; i < n; i++) loop(); clock.getDelta = g; }, renderer, beamMat, water, setSpot, walkTo, SPOTS, sunL, aimSun, FISH, buildFish, rvR, rvS, rvC, reveal };
+if (/[?&]debug/.test(location.search)) window.__g = { THREE, scene, camera, rig, clock, step: n => { const g = clock.getDelta; clock.getDelta = () => .05; for (let i = 0; i < n; i++) loop(); clock.getDelta = g; }, renderer, beamMat, water, setSpot, walkTo, SPOTS, sunL, aimSun, FISH, buildFish, rvR, rvS, rvC, reveal, bobbers, spray, ripple, setBend: v => { rodBendT = v; } };
