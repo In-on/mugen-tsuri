@@ -531,6 +531,7 @@ var FILES = {
 	dorado: "dorado", // 無限釣り用（build/fish_model.py）
 	kahaikinryu: "kahaikinryu", // 無限釣り用（build/fish_model.py）
 	chouzame: "chouzame", // 無限釣り用（build/fish_model.py）
+	hohojiro: "hohojiro", // 無限釣り用（build/fish_model.py）
 	neonrainbow: "neonrainbow",
 	managatsuo: "managatsuo",
 	budai: "budai",
@@ -31921,6 +31922,20 @@ var ALL_SPECIES = [
 		"finFlutter": .005,
 		"finFlag": .025,
 		"finMove": .7
+	},
+	{
+		"name": "ホホジロザメ",
+		"id": "hohojiro",
+		"en": "Great white shark",
+		"lengthCm": [400, 600],
+		"bodyHeight": .2,
+		"cruise": .3,
+		"burst": 2,
+		"glide": .6,
+		"hoverPitch": 0,
+		"finFlutter": .004,
+		"finFlag": .02,
+		"finMove": .6
 	},
 	{
 		"name": "ジンベエザメ",
