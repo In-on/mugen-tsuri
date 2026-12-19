@@ -32401,7 +32401,7 @@ var ALL_SPECIES = [
 		"finMove": 1
 	},
 	{
-		"name": "メガネモチノウオ",
+		"name": "ナポレオンフィッシュ",
 		"id": "napoleon",
 		"en": "Humphead wrasse",
 		"lengthCm": [60, 90],
