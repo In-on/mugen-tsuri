@@ -1983,6 +1983,8 @@ if (uGillShape2.z > 0.5) {
 var assets = new Map();
 var cmY = (pts) => pts.map(([x, y]) => [y / 100, x / 100]);
 var GILL_OPEN = {
+	// 無限釣り用の変更：金魚はエラを動かさない
+	wakin: 0, comet: 0, shubunkin: 0, ryukin: 0, azumanishiki: 0, oranda: 0, ranchu: 0,
 	discus_blue: .35,
 	discus_red: .35,
 	discus_turq: .35,

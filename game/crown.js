@@ -96,7 +96,7 @@ function parts() {
 // 半径1・高さ約1.3 の王冠。update(dt) で光がゆらめき、金の粒が立ちのぼる
 export function createCrown() {
   const K = parts(), o = new THREE.Group(), t = { value: Math.random() * 20 };
-  o.add(K.G.clone());
+  const body = K.G.clone(); o.add(body);
   const beam = new THREE.Mesh(K.beamG, new THREE.ShaderMaterial(K.addM({
     side: THREE.DoubleSide, uniforms: { t },
     vertexShader: 'varying vec2 vUv;varying float vF;void main(){vUv=uv;vec4 p=modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*normal);vF=abs(dot(n,normalize(p.xyz)));gl_Position=projectionMatrix*p;}',
@@ -124,6 +124,7 @@ export function createCrown() {
   return {
     object: o,
     update(dt) {
+      body.rotation.y += dt * .5;                     // ゆっくり回る（約12秒で1周）
       const T = t.value += dt, b = 1 + .1 * Math.sin(T * 2.6) + .06 * Math.sin(T * 5.3 + 1);
       core.scale.setScalar(1.9 * b); bloom.material.opacity = .32 * b;
       star.material.rotation = T * .25; star.scale.setScalar(3 * b); star2.material.rotation = -T * .16; star2.scale.setScalar(2.3 * (2 - b));
