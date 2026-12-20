@@ -9,7 +9,7 @@ const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const UNLOCK = 30;
 // 確認用: ?force=SR などで最低レア度を指定できる
-const FORCE = (/[?&]force=(N|R|SR|UR|LR)/.exec(location.search) || [])[1] || 'N';
+const FORCE = (/[?&]force=(N|R|SR|UR)/.exec(location.search) || [])[1] || 'N';
 
 // ---------------- save ----------------
 const KEY = 'mugen-tsuri-v2';
@@ -778,10 +778,10 @@ const yawTo = p => { const l = rig.worldToLocal(p.clone()); return Math.atan2(-l
 async function omen(b, r) {
   const ri = RANKS.indexOf(r), col = colOf(r), dur = 1.5 + (ri - 2) * .8;
   skyU.tint.value.copy(col).multiplyScalar(.5);
-  msg(ri >= 4 ? '湖全体がざわめいている…!!' : ri >= 3 ? '水面の下で何かが光っている…!' : '何かが近づいてくる…', rc(r), true, 0);
+  msg(ri >= 3 ? '湖全体がざわめいている…!!' : '何かが近づいてくる…', rc(r), true, 0);
   duckMusic(true);
   SFX.heartbeat(dur, ri); vib([40, 300, 40, 250, 40, 200, 40]);
-  edge(rc(r), true, ri >= 4);
+  edge(rc(r), true, ri >= 3);
   const y0 = yawT;
   let next = 0;
   await tween(dur, (k, raw) => {
@@ -933,7 +933,7 @@ function flash(col = '#fff', peak = 1, dur = .5) {
   return tween(dur, (k) => f.style.opacity = peak * (k < .2 ? k / .2 : 1 - (k - .2) / .8));
 }
 function edge(col, on, lr = false) {
-  const e = $('edge'); e.style.setProperty('--rc', col); e.style.opacity = on ? 1 : 0; e.classList.toggle('lr', lr);
+  const e = $('edge'); e.style.setProperty('--rc', col); e.style.opacity = on ? 1 : 0; e.classList.toggle('top', lr);
 }
 const vib = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) { } };
 const rc = r => RARITY[r].c;
@@ -1029,7 +1029,7 @@ async function reelAndJump(b, f, first, many = false, fmP = prepFish(f, 'air')) 
   edge(rc(first), ri >= 1);
   SFX.reel(1.6 + long, ri); SFX.roll(1.6 + long);
   if (ri >= 2) { SFX.drag(.6, .8); setTimeout(() => SFX.drag(.5, .7), 900); }
-  if (ri >= 3) lightning(rc(r), ri >= 4 ? 4 : 2);
+  if (ri >= 3) lightning(rc(r), 4);
   const tot = 1.7 + long;
   let upgraded = first === r;
   await tween(tot, (k, raw) => {
@@ -1045,13 +1045,13 @@ async function reelAndJump(b, f, first, many = false, fmP = prepFish(f, 'air')) 
     if (!upgraded && raw > .55) {
       upgraded = true;
       flash('#fff', .85, .5); vib([60, 40, 120]); SFX.hit(); SFX.boom(.8); shockwave(b.pos, colOf(r), 30); rays(b.pos, colOf(r), 40);
-      msg(r === 'LR' ? '伝説の気配…!!' : '!?', rc(r), false, 1);
-      pillarMat.uniforms.col.value.copy(colOf(r)); pillarMat.uniforms.rb.value = r === 'LR' ? 1 : 0;
+      msg(r === 'UR' ? '伝説の気配…!!' : '!?', rc(r), false, 1);
+      pillarMat.uniforms.col.value.copy(colOf(r)); pillarMat.uniforms.rb.value = r === 'UR' ? 1 : 0;
       pillar.visible = true; pillarMat.uniforms.a.value = 1; pillar.scale.y = 1.3;
-      edge(rc(r), true, r === 'LR');
+      edge(rc(r), true, r === 'UR');
     }
   }, t => t);
-  if (r === 'LR' && first === r) { pillarMat.uniforms.rb.value = 1; edge(rc(r), true, true); }
+  if (r === 'UR' && first === r) { pillarMat.uniforms.rb.value = 1; edge(rc(r), true, true); }
   rodPivot.rotation.z = ROD.z; rodBendT = 0;
   // fish jump!
   b.g.visible = false; b.state = 'off';
@@ -1076,7 +1076,7 @@ async function reelAndJump(b, f, first, many = false, fmP = prepFish(f, 'air')) 
     else { const t = (k - .6) / .4; jumpFish.position.lerpVectors(top, end, t * t); }
     if (k > .02) { tmp.copy(jumpFish.position).add(jumpFish.position).sub(prev); jumpFish.lookAt(tmp); }
     jumpFish.rotateZ(Math.sin(T * 10) * .1);
-    if (k > .85 && !flashed) { flashed = true; flash(r === 'LR' ? '#ffe9ff' : '#fff', 1, .7); }
+    if (k > .85 && !flashed) { flashed = true; flash(r === 'UR' ? '#ffe9ff' : '#fff', 1, .7); }
   });
   timeScale = 1;
   scene.remove(jumpFish); jumpFish = null;
@@ -1107,7 +1107,7 @@ async function fishOnce() {
   if (RANKS.indexOf(first) >= 2) await omen(b, first);
   await bite(b, colOf(first), Math.max(0, RANKS.indexOf(first) - 1));
   SFX.hit(); vib([100, 50, 100]); shake = 1;
-  msg(first === 'LR' ? '超大物 HIT!!!' : RANKS.indexOf(first) >= 2 ? '大物 HIT!!' : 'HIT!', RANKS.indexOf(first) >= 1 ? rc(first) : '#fff', false, 1);
+  msg(first === 'UR' ? '超大物 HIT!!!' : RANKS.indexOf(first) >= 2 ? '大物 HIT!!' : 'HIT!', RANKS.indexOf(first) >= 1 ? rc(first) : '#fff', false, 1);
   await wait(.4);
   await reelAndJump(b, f, first, false, fmP);
   calmDown(); edge('#fff', false);
@@ -1174,7 +1174,7 @@ const rvL = new THREE.DirectionalLight(0xffffff, 2.2); rvL.position.set(2, 3, 4)
 const rvRim = new THREE.DirectionalLight(0xffffff, 3); rvRim.position.set(-3, 1, -3); rvS.add(rvRim);
 const rvC = new THREE.PerspectiveCamera(32, 1, .1, 50); rvC.position.set(0, .1, 2.6);
 let rvFish = null, rvT = 0;
-// 釣れた画面の背景：水面から差しこむ光の筋、魚の後ろのにじむ光、漂う粒（ぼけた粒と小さな粒）。色はレア度の色、LR は虹色にゆらぐ
+// 釣れた画面の背景：水面から差しこむ光の筋、魚の後ろのにじむ光、漂う粒（ぼけた粒と小さな粒）。色はレア度の色、UR は虹色にゆらぐ
 const bgR = new THREE.WebGLRenderer({ canvas: $('rvbg'), alpha: false, antialias: false });
 bgR.setPixelRatio(Math.min(devicePixelRatio, 2) * .5);
 const bgU = { uRes: { value: new THREE.Vector2(1, 1) }, uT: { value: 0 }, uCol: { value: new THREE.Color() }, uLR: { value: 0 }, uIn: { value: 0 }, uC: { value: new THREE.Vector2(.5, .63) } };
@@ -1271,7 +1271,7 @@ function sparkles(n, col) {
     const a = Math.random() * 6.28, d = rnd(120, 420);
     s.style.left = '50%'; s.style.top = '42%'; s.style.setProperty('--dx', Math.cos(a) * d + 'px'); s.style.setProperty('--dy', Math.sin(a) * d + 'px');
     s.style.animationDelay = rnd(0, .4) + 's';
-    if (col === 'LR') s.style.boxShadow = `0 0 10px 3px hsl(${rnd(0, 360)} 100% 60%)`;
+    if (col === 'UR') s.style.boxShadow = `0 0 10px 3px hsl(${rnd(0, 360)} 100% 60%)`;
     rv.appendChild(s); setTimeout(() => s.remove(), 2200);
   }
 }
@@ -1279,13 +1279,13 @@ function reveal(f, isNew, fanfare = true, count = 0) {
   return new Promise(res => {
     const rv = $('rv');
     rv.setAttribute('style', cvars(rc(f.r), 'rc'));
-    rv.classList.toggle('lr', f.r === 'LR');
-    bgU.uCol.value.setRGB(...hx(rc(f.r)).map(v => v / 255)); bgU.uLR.value = f.r === 'LR' ? 1 : 0;
+    rv.classList.toggle('top', f.r === 'UR');
+    bgU.uCol.value.setRGB(...hx(rc(f.r)).map(v => v / 255)); bgU.uLR.value = f.r === 'UR' ? 1 : 0;
     rv.classList.add('on'); rv.classList.remove('rv-in'); void rv.offsetWidth; rv.classList.add('rv-in');
     resizeRV();
     if (rvFish) rvS.remove(rvFish);
     const grp = rvFish = new THREE.Group(); rvS.add(grp); rvT = 0;
-    grp.userData.big = f.r === 'LR' ? 1.35 : 1;   // 作った魚（LR）は釣った後の画面で大きめに見せる
+    grp.userData.big = ['jinbei', 'aoriika', 'kouika'].includes(f.key) ? 1.35 : 1;   // ジンベエザメとイカは釣った後の画面で大きめに見せる
     rvYaw = rvPitch = rvVel = 0; rvDrag = null; rvMoved = rvTouched = false;
     buildFish(f).then(m => { grp.add(m); if (m.userData.big) grp.userData.big = m.userData.big; if (m.userData.tilt) grp.userData.tilt = m.userData.tilt; }).catch(() => { });   // イカ・エビは見せ方を変える
     rv.querySelector('.stars').innerHTML = Array.from({ length: RARITY[f.r].star }, (_, i) => `<i style="animation-delay:${.15 + i * .12}s">★</i>`).join('');

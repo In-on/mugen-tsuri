@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>無限釣り</title>
-<meta name="claude:search" content="一人称視点の3D釣りゲーム。ボタンを押すだけで魚が釣れ、ガチャのようなレアリティ演出（N・R・SR・UR・LR）で181種類の魚を集めて図鑑を埋める。深い森に囲まれた透き通った秘境の湖、滝、木漏れ日、桟橋や岩場など4つの釣りスポット、フルートが奏でるゆったりしたオーケストラBGMつき。図鑑が30種に達すると10連釣りが解放される。">
+<meta name="claude:search" content="一人称視点の3D釣りゲーム。ボタンを押すだけで魚が釣れ、ガチャのようなレアリティ演出（N・R・SR・UR）で181種類の魚を集めて図鑑を埋める。深い森に囲まれた透き通った秘境の湖、滝、木漏れ日、桟橋や岩場など4つの釣りスポット、フルートが奏でるゆったりしたオーケストラBGMつき。図鑑が30種に達すると10連釣りが解放される。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
 <style>
@@ -36,7 +36,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 @keyframes fadein{to{opacity:1}}
 #flash{position:fixed;top:0;right:0;bottom:0;left:0;background:#fff;opacity:0;pointer-events:none}
 #edge{position:fixed;top:0;right:0;bottom:0;left:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 80px 20px var(--rc);transition:opacity .4s}
-#edge.lr{animation:hue 1.2s linear infinite}
+#edge.top{animation:hue 1.2s linear infinite}
 @keyframes hue{to{filter:hue-rotate(360deg)}}
 .ov{position:fixed;top:0;right:0;bottom:0;left:0;display:none;flex-direction:column;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 14px)}
 .ov.on{display:flex}
@@ -48,7 +48,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 /* reveal */
 #rv{z-index:10;--rcd:#222;--rca:#fff4;background:radial-gradient(circle at 50% 42%,var(--rcd) 0%,#050a12 72%);overflow:hidden}
 #rvbg{position:absolute;inset:0;width:100%;height:100%}
-#rv.lr.rv-in .rk{animation:pop .6s .2s cubic-bezier(.2,1.6,.4,1) forwards,hue 2s linear infinite}
+#rv.top.rv-in .rk{animation:pop .6s .2s cubic-bezier(.2,1.6,.4,1) forwards,hue 2s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 #fc{position:absolute;left:0;top:2%;width:100%;height:70%;touch-action:none}
 #rv .card{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 64px);text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px}
@@ -57,7 +57,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 @keyframes star{from{opacity:0;transform:scale(3) rotate(-90deg)}to{opacity:1;transform:none}}
 .rk{font-family:"Dela Gothic One";font-size:58px;line-height:1;color:var(--rc);text-shadow:0 0 24px var(--rc),0 4px 0 #0008;opacity:0}
 .rv-in .rk{animation:pop .6s .2s cubic-bezier(.2,1.6,.4,1) forwards}
-#rv.lr .rk{background:linear-gradient(90deg,#ff5a5a,#ffd84a,#5aff8a,#4ac8ff,#c45aff,#ff5a5a);-webkit-background-clip:text;background-clip:text;color:transparent}
+#rv.top .rk{background:linear-gradient(90deg,#ff5a5a,#ffd84a,#5aff8a,#4ac8ff,#c45aff,#ff5a5a);-webkit-background-clip:text;background-clip:text;color:transparent}
 .nm{font-family:"Dela Gothic One";font-size:34px;line-height:1.1;text-shadow:0 3px 12px #000;opacity:0;padding:0 10px}
 .rv-in .nm{animation:fadein .5s .7s forwards}
 .no{font-weight:800;opacity:.75;font-size:14px}
