@@ -8,10 +8,10 @@ import { createShrimp } from './shrimp-kit.js';
 import { floatCrown, wearCrown } from './crown.js';
 
 export const RARITY = {
-  N: { c: '#b4c0cb', w: 55, star: 1, name: 'ノーマル' },
+  N: { c: '#b4c0cb', w: 54.5, star: 1, name: 'ノーマル' },
   R: { c: '#3fa9ff', w: 32, star: 2, name: 'レア' },
   SR: { c: '#c47bff', w: 12.5, star: 3, name: 'スーパーレア' },
-  UR: { c: '#ffc531', w: .5, star: 4, name: 'ウルトラレア' },
+  UR: { c: '#ffc531', w: 1, star: 4, name: 'ウルトラレア' },
 };
 export const RANKS = ['N', 'R', 'SR', 'UR'];
 const ALL_RANKS = [...RANKS, 'LR'];   // LR は v17 まであったレア度（前の記録の読み替えにだけ使う）
