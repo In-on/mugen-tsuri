@@ -1441,6 +1441,8 @@ $('go').onclick = () => {
   initAudio();
   $('start').classList.remove('on'); showCtl(true);
   msg('ボタンを押して釣りをはじめよう', '#fff', true, 2.5);
+  // 王冠つきの魚の見本（?crown を付けて開いたときだけ。釣った記録には入らない）
+  if (/[?&]crown/.test(location.search)) { const f = FISH.find(f => f.key === 'nanyouhagi'); reveal({ ...f, name: '王冠の' + f.name, crown: true }, false); }
 };
 
 resize(); updateHUD();

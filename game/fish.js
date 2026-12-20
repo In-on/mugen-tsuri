@@ -5,6 +5,7 @@ import * as KIT from './fish-kit.js';
 import DATA from './fishdata.js';
 import { loadSquids, createSquid } from './squid-kit.js';     // イカ・エビは Squid & Shrimp Kit（なちゃっと水族館, CC0）
 import { createShrimp } from './shrimp-kit.js';
+import { wearCrown } from './crown.js';
 
 export const RARITY = {
   N: { c: '#b4c0cb', w: 55, star: 1, name: 'ノーマル' },
@@ -199,6 +200,7 @@ export async function buildFish(f, motion = 'swim') {
   await loadFish(f);
   if (!KIT.fishStats(f.key)) { cache.delete(f.key); await loadFish(f); }
   const a = KIT.createFish(f.key, 100);
+  if (f.crown) wearCrown(a);                       // 王冠つきの魚
   a.setMotion(motion);
   a.object.rotation.y = Math.PI / 2;
   a.update(1 / 60);
