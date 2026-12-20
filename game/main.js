@@ -1374,6 +1374,11 @@ function renderDex() {
   const pc = Math.floor(n / FISH.length * 100);
   $('dxc').textContent = `${n}/${FISH.length}種　${pc}%`;
   $('dxb').style.width = pc + '%';
+  // レア度ごとの、王冠つきで釣った種類の数
+  $('dxk').innerHTML = CK(true) + RANKS.map(r => {
+    const all = FISH.filter(f => f.r === r), k = all.filter(f => save.k?.[f.id]).length;
+    return `<span class="${k === all.length ? 'full' : ''}" style="${cvars(rc(r))}"><em>${r}</em>${k}/${all.length}</span>`;
+  }).join('');
   const list = FISH.filter(f => tab === 'ALL' || f.r === tab);
   const g = $('dgrid');
   g.innerHTML = list.map(f => {

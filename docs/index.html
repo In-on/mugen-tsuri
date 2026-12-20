@@ -103,6 +103,11 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #dxc{font-size:13px;padding:0 10px}
 .bar{width:min(100%,900px);height:12px;border-radius:6px;background:#ffffff1a;overflow:hidden}
 .bar i{display:block;height:100%;background:linear-gradient(90deg,#3fa9ff,#c47bff,#ffc531)}
+#dxk{width:min(100%,900px);flex:none;display:flex;align-items:center;gap:6px}
+#dxk .ck{position:static;flex:none}
+#dxk span{flex:1;display:flex;align-items:baseline;justify-content:center;gap:5px;padding:5px 2px;border-radius:9px;background:#ffffff0f;font-size:13px;font-weight:800;white-space:nowrap}
+#dxk em{font-style:normal;font-family:"Dela Gothic One";color:var(--c)}
+#dxk .full{background:#ffcf4a2e;box-shadow:inset 0 0 0 1px #ffcf4a}
 .tabs{width:min(100%,900px);display:flex;gap:6px;overflow-x:auto;flex:none}
 .tabs button{flex:none;min-height:40px;padding:0 14px;border-radius:20px;background:#ffffff14;font-weight:800;font-size:14px}
 .tabs button[aria-pressed=true]{background:#fff;color:#071724}
@@ -159,6 +164,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 <div id="dx" class="ov">
   <div class="hd"><h2>さかな図鑑</h2><span id="dxc" class="pill"></span><button class="pill" id="dxClose">閉じる</button></div>
   <div class="bar"><i id="dxb"></i></div>
+  <div id="dxk" aria-label="王冠つきで釣った種類の数"></div>
   <div class="tabs" id="tabs"></div>
   <div class="dgrid" id="dgrid"></div>
 </div>
