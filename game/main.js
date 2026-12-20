@@ -1233,6 +1233,7 @@ function resizeRV() {
   bgU.uC.value.set(.5, 1 - (fr.top + fr.height / 2 - rr.top) / (rr.height || 1));
 }
 // 魚を指（マウス）でなぞって360度回す：横は何周でも、縦は上下から見えるまで
+const RV_TURN = .005;   // 指を動かした量に対する回る速さ
 let rvYaw = 0, rvPitch = 0, rvVel = 0, rvDrag = null, rvMoved = false, rvTouched = false;
 {
   const fc = $('fc');
@@ -1241,8 +1242,8 @@ let rvYaw = 0, rvPitch = 0, rvVel = 0, rvDrag = null, rvMoved = false, rvTouched
     if (!rvDrag) return;
     const dx = e.clientX - rvDrag.x, dy = e.clientY - rvDrag.y, now = performance.now(), dt = Math.max(1, now - rvDrag.t) / 1000;
     rvDrag.d += Math.abs(dx) + Math.abs(dy); if (rvDrag.d > 8) { rvMoved = true; rvTouched = true; }
-    rvYaw += dx * .012;   // 横向きのまま、左右にだけ回す（上や下からは見せない）
-    rvVel = rvVel * .5 + (dx * .012 / dt) * .5;
+    rvYaw += dx * RV_TURN;   // 横向きのまま、左右にだけ回す（上や下からは見せない）
+    rvVel = rvVel * .5 + (dx * RV_TURN / dt) * .5;
     rvDrag.x = e.clientX; rvDrag.y = e.clientY; rvDrag.t = now;
   });
   const up = () => { if (rvDrag && performance.now() - rvDrag.t > 80) rvVel = 0; rvDrag = null; };

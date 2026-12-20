@@ -129,14 +129,14 @@ export function createCrown() {
   };
 }
 
-// 魚ごとの王冠の位置（s: 口先からの割合、r: 体長に対する王冠の半径、lean: 頭の傾きにどれだけ合わせるか、sink: 頭に沈める量）
-const FIT = { nanyouhagi: { s: .165, r: .085, lean: .6, sink: .1 } };
-const FIT0 = { s: .17, r: .07, lean: .6, sink: .12 };
+// 魚ごとの王冠の位置（s: 口先からの割合、r: 体長に対する王冠の半径、lean: 頭の傾きにどれだけ合わせるか、gap: 頭から浮かせる高さ（王冠の半径に対する割合））
+const FIT = { nanyouhagi: { s: .165, r: .085, lean: .6, gap: .85 } };
+const FIT0 = { s: .17, r: .07, lean: .6, gap: .85 };
 
-// 魚（Fish Kit の actor）の頭に王冠をのせる。体はシェーダーで曲がるので、同じ式で頭の位置と向きを計算して付いていく
+// 魚（Fish Kit の actor）の頭の少し上に王冠を浮かべる。体はシェーダーで曲がるので、同じ式で頭の位置と向きを計算して付いていく
 export function wearCrown(a) {
   const lod = a.mesh.root.children[0], geo = lod.levels[0].object.geometry, u = a.mesh.uniforms, L = u.uLen.value, snout = u.uSnout.value;
-  const { s, r, lean, sink } = FIT[a.info.id] || FIT0, P = geo.attributes.position, F = geo.attributes._fin;
+  const { s, r, lean, gap } = FIT[a.info.id] || FIT0, P = geo.attributes.position, F = geo.attributes._fin;
   const topY = q => {                                 // その位置での頭のてっぺん（ヒレは除く）
     const x = snout - q * L; let y = -1e9;
     for (let i = 0; i < P.count; i++) if (Math.floor(F.getX(i) + .5) === 0 && Math.abs(P.getX(i) - x) < .012 * L) y = Math.max(y, P.getY(i));
@@ -145,7 +145,7 @@ export function wearCrown(a) {
   const y0 = topY(s), d = r * .75, slope = Math.atan2(topY(s - d) - topY(s + d), 2 * d * L);
   const c = createCrown(), g = new THREE.Group(), tip = new THREE.Group();
   g.add(tip); tip.add(c.object); lod.add(g);
-  tip.rotation.z = slope * lean; c.object.position.y = -sink * r * L; c.object.scale.setScalar(r * L); c.object.rotation.y = Math.PI / 8;
+  tip.rotation.z = slope * lean; c.object.scale.setScalar(r * L); c.object.rotation.y = Math.PI / 8;
   const E = u.uEnv.value, sm = (x, p, q) => { x = THREE.MathUtils.clamp((x - p) / (q - p), 0, 1); return x * x * (3 - 2 * x); };
   const off = q => {                                  // fish-kit.js の SWIM_BODY と同じ横ゆれ
     const w = u.uSwim.value, nk = u.uNeck.value, amp = w.y * u.uSwimAmp.value, W = nk.z - nk.y;
@@ -155,8 +155,10 @@ export function wearCrown(a) {
     return -L * nk.x * S + L * amp * A * Math.sin(TAU * (q / u.uLam.value - w.x)) + .5 * w.z * bx * bx + .5 * nk.w * (bx * bx - sx * sx);
   };
   const up = a.update.bind(a), end = a.dispose.bind(a);
-  const pose = () => { g.position.set(snout - s * L, y0, off(s)); g.rotation.y = Math.atan2(off(s + .02) - off(s - .02), .04 * L); };
-  a.update = dt => { up(dt); pose(); c.update(dt); };
+  let T = 0;
+  const pose = () => { c.object.position.y = (gap + .07 * Math.sin(T * 1.6)) * r * L;   // ゆっくり上下に漂う
+    g.position.set(snout - s * L, y0, off(s)); g.rotation.y = Math.atan2(off(s + .02) - off(s - .02), .04 * L); };
+  a.update = dt => { up(dt); T += dt; pose(); c.update(dt); };
   a.dispose = () => { c.dispose(); lod.remove(g); end(); };
   pose(); c.update(0);
   return c;
