@@ -1,5 +1,6 @@
 // 頭の上の王冠（ごく稀に釣れる「王冠つき」の魚用）。形・宝石・光はすべてここで作る
 import * as THREE from 'three';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const TAU = Math.PI * 2, N = 8;                      // 山の数（大小を交互に）
 const tall = i => i % 2 === 0;
@@ -56,14 +57,15 @@ function parts() {
   const gem = (color, e) => new THREE.MeshPhysicalMaterial({ color, metalness: 0, roughness: .04, clearcoat: 1, clearcoatRoughness: .02, emissive: color, emissiveIntensity: e, envMapIntensity: 1.1, flatShading: true });
   const G = new THREE.Group(), add = (g, m, p, s = 1) => { const o = new THREE.Mesh(g, m); if (p) o.position.copy(p); if (s.isVector3) o.scale.copy(s); else o.scale.setScalar(s); G.add(o); return o; };
   add(wall(.03), gold); add(wall(-.03), inner);
-  add(new THREE.TubeGeometry(new Edge(), 384, .048, 10, true), trim);
+  add(new THREE.TubeGeometry(new Edge(), 256, .048, 8, true), trim);
   // 帯：上下に丸いふち、あいだは少しくぼむ
   const prof = [[.94, 0], [1.05, -.01], [1.1, .03], [1.1, .07], [1.06, .1], [1.055, .26], [1.09, .29], [1.09, .33], [1.05, .36], [.96, .35], [.94, 0]].map(q => new THREE.Vector2(...q));
   add(new THREE.LatheGeometry(prof, 96), gold);
   add(new THREE.CylinderGeometry(1, .97, .24, 64), inner, new THREE.Vector3(0, .15, 0));   // 底をふさぐ（背びれや頭が中に見えないように）
+  add(new THREE.CircleGeometry(.98, 64).rotateX(Math.PI / 2), gold, new THREE.Vector3(0, .012, 0));   // 下から見える底は光らない金
   const ball = new THREE.SphereGeometry(1, 20, 14), cut = new THREE.IcosahedronGeometry(1, 1), ring = new THREE.TorusGeometry(1, .2, 10, 28);
   const red = gem(0xb00012, .12), blue = gem(0x0a2fd0, .12), clear = gem(0xf4fbff, .18);
-  const beads = new THREE.InstancedMesh(new THREE.SphereGeometry(.026, 10, 8), trim, 96), M = new THREE.Matrix4();
+  const beads = new THREE.InstancedMesh(new THREE.SphereGeometry(.026, 8, 6), trim, 96), M = new THREE.Matrix4();
   for (let i = 0; i < 48; i++) { const a = i / 48 * TAU; M.setPosition(at(a, .05, 1.105)); beads.setMatrixAt(i, M); M.setPosition(at(a, .31, 1.095)); beads.setMatrixAt(i + 48, M); }
   beads.frustumCulled = false; G.add(beads);
   const setGem = (a, h, r, w, t, m) => {              // 金の枠に入った宝石
@@ -77,11 +79,18 @@ function parts() {
     if (T) setGem(a, .62, flare(.62) + .035, .085, .13, blue);
     else setGem(a, .52, flare(.52) + .035, .055, .055, red);
   }
-  G.traverse(o => { o.frustumCulled = false; });
+  // 材質ごとに1つの形へまとめて、描く回数を減らす
+  const by = new Map(), G1 = new THREE.Group();
+  for (const o of G.children) {
+    o.updateMatrix();
+    const put = (geo, m) => { const g = geo.index ? geo.toNonIndexed() : geo.clone(); g.deleteAttribute('uv'); g.applyMatrix4(m); if (!by.has(o.material)) by.set(o.material, []); by.get(o.material).push(g); };
+    if (o.isInstancedMesh) for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); put(o.geometry, M); } else put(o.geometry, o.matrix);
+  }
+  for (const [m, gs] of by) G1.add(new THREE.Mesh(mergeVertices(mergeGeometries(gs)), m));
   // 光
   const addM = o => ({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, ...o });
   const beamG = new THREE.CylinderGeometry(1.75, .8, 2.3, 48, 1, true); beamG.translate(0, 1.45, 0);
-  return kit = { G, addM, beamG, halo: glowTex(0), star: glowTex(12), floor: new THREE.CircleGeometry(.95, 40).rotateX(-Math.PI / 2) };
+  return kit = { G: G1, addM, beamG, halo: glowTex(0), star: glowTex(12), floor: new THREE.CircleGeometry(.95, 40).rotateX(-Math.PI / 2) };
 }
 
 // 半径1・高さ約1.3 の王冠。update(dt) で光がゆらめき、金の粒が立ちのぼる
@@ -129,23 +138,44 @@ export function createCrown() {
   };
 }
 
-// 魚ごとの王冠の位置（s: 口先からの割合、r: 体長に対する王冠の半径、lean: 頭の傾きにどれだけ合わせるか、gap: 頭から浮かせる高さ（王冠の半径に対する割合））
-const FIT = { nanyouhagi: { s: .165, r: .085, lean: .6, gap: .85 } };
-const FIT0 = { s: .17, r: .07, lean: .6, gap: .85 };
+// 王冠の位置は頭の形から自動で決める。合わない魚だけここで直す
+// （s: 口先からの割合、r: 体長に対する王冠の半径、lean: 頭の傾きにどれだけ合わせるか、gap: 頭から浮かせる高さ（王冠の半径に対する割合）、dy: さらに上げる量（体長に対する割合））
+const FIT = { fueyakko: { s: .3, r: .065 }, sayori: { s: .22 }, gar: { s: .22 } };
+export const fits = new Map();
+function fitOf(a) {
+  const id = a.info.id;
+  if (fits.has(id)) return fits.get(id);
+  const geo = a.mesh.root.children[0].levels[0].object.geometry, u = a.mesh.uniforms, L = u.uLen.value, snout = u.uSnout.value;
+  const P = geo.attributes.position, F = geo.attributes._fin, Q = 60, top = new Float32Array(Q).fill(-9), low = new Float32Array(Q).fill(9), all = new Float32Array(Q).fill(-9);
+  for (let i = 0; i < P.count; i++) {                 // 口先から順に、体のてっぺん・底・ヒレも含めたてっぺん（体長を1として）
+    const k = Math.floor((snout - P.getX(i)) / L * 100), y = P.getY(i) / L;
+    if (k < 0 || k >= Q) continue;
+    all[k] = Math.max(all[k], y);
+    if (Math.floor(F.getX(i) + .5) === 0) { top[k] = Math.max(top[k], y); low[k] = Math.min(low[k], y); }
+  }
+  const span = (t, p, q) => { let m = -9; for (let k = Math.max(0, Math.floor(p * 100)); k <= Math.min(Q - 1, Math.ceil(q * 100)); k++) m = Math.max(m, t[k]); return m; };
+  const near = q => span(top, q - .012, q + .012);
+  // 大きさは頭の高さ（目のあたり）に合わせる：頭の小さい魚には小さく、大きい魚には大きく
+  let head = 0; for (let k = 10; k <= 16; k++) head += Math.max(0, top[k] - low[k]) / 7;
+  const f = FIT[id] || {}, r = f.r ?? THREE.MathUtils.clamp(.02 + .33 * head, .04, .105);
+  const sp = f.s ?? .08 + r, lean = f.lean ?? .6, d = r * .75;
+  const slope = THREE.MathUtils.clamp(Math.atan2(near(sp - d) - near(sp + d), 2 * d), -.2, .75) * lean, body = near(sp);
+  // 王冠の真下にあるヒレ（背びれなど）にも触れない高さにする
+  let y = body + r * (f.gap ?? .85);
+  for (let q = sp - r * 1.1; q <= sp + r * 1.1; q += .01) y = Math.max(y, span(all, q, q) + (sp - q) * -Math.tan(slope) + r * .3);
+  y = Math.min(y, body + r * 2.6) + (f.dy || 0);
+  const o = { head, s: sp, r, slope, body, up: y - body };
+  fits.set(id, o);
+  return o;
+}
 
 // 魚（Fish Kit の actor）の頭の少し上に王冠を浮かべる。体はシェーダーで曲がるので、同じ式で頭の位置と向きを計算して付いていく
 export function wearCrown(a) {
-  const lod = a.mesh.root.children[0], geo = lod.levels[0].object.geometry, u = a.mesh.uniforms, L = u.uLen.value, snout = u.uSnout.value;
-  const { s, r, lean, gap } = FIT[a.info.id] || FIT0, P = geo.attributes.position, F = geo.attributes._fin;
-  const topY = q => {                                 // その位置での頭のてっぺん（ヒレは除く）
-    const x = snout - q * L; let y = -1e9;
-    for (let i = 0; i < P.count; i++) if (Math.floor(F.getX(i) + .5) === 0 && Math.abs(P.getX(i) - x) < .012 * L) y = Math.max(y, P.getY(i));
-    return y;
-  };
-  const y0 = topY(s), d = r * .75, slope = Math.atan2(topY(s - d) - topY(s + d), 2 * d * L);
+  const lod = a.mesh.root.children[0], u = a.mesh.uniforms, L = u.uLen.value, snout = u.uSnout.value;
+  const { s, r, slope, body, up: lift } = fitOf(a);
   const c = createCrown(), g = new THREE.Group(), tip = new THREE.Group();
   g.add(tip); tip.add(c.object); lod.add(g);
-  tip.rotation.z = slope * lean; c.object.scale.setScalar(r * L); c.object.rotation.y = Math.PI / 8;
+  tip.rotation.z = slope; c.object.scale.setScalar(r * L); c.object.rotation.y = Math.PI / 8;
   const E = u.uEnv.value, sm = (x, p, q) => { x = THREE.MathUtils.clamp((x - p) / (q - p), 0, 1); return x * x * (3 - 2 * x); };
   const off = q => {                                  // fish-kit.js の SWIM_BODY と同じ横ゆれ
     const w = u.uSwim.value, nk = u.uNeck.value, amp = w.y * u.uSwimAmp.value, W = nk.z - nk.y;
@@ -156,10 +186,21 @@ export function wearCrown(a) {
   };
   const up = a.update.bind(a), end = a.dispose.bind(a);
   let T = 0;
-  const pose = () => { c.object.position.y = (gap + .07 * Math.sin(T * 1.6)) * r * L;   // ゆっくり上下に漂う
-    g.position.set(snout - s * L, y0, off(s)); g.rotation.y = Math.atan2(off(s + .02) - off(s - .02), .04 * L); };
+  const pose = () => { g.position.set(snout - s * L, (body + lift + .07 * r * Math.sin(T * 1.6)) * L, off(s));   // ゆっくり上下に漂う
+    g.rotation.y = Math.atan2(off(s + .02) - off(s - .02), .04 * L); };
   a.update = dt => { up(dt); T += dt; pose(); c.update(dt); };
   a.dispose = () => { c.dispose(); lod.remove(g); end(); };
   pose(); c.update(0);
   return c;
+}
+
+// イカ・エビ用：体が動いても真ん中にいるので、決まった場所に浮かべる（x, y, r は体長に対する割合）
+export function floatCrown(a, parent, x, y, r, lean = 0) {
+  const c = createCrown(), o = c.object, up = a.update, end = a.dispose;
+  let T = 0;
+  const pose = () => o.position.set(x, y + .07 * r * Math.sin(T * 1.6), 0);
+  parent.add(o); o.scale.setScalar(r); o.rotation.set(0, Math.PI / 8, lean, 'ZYX');
+  a.update = dt => { up(dt); T += dt; pose(); c.update(dt); };
+  a.dispose = () => { c.dispose(); parent.remove(o); end(); };
+  pose(); c.update(0);
 }

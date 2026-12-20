@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Water } from 'three/addons/objects/Water.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { fits } from './crown.js';
 import { FISH, RARITY, RANKS, SAVE_V, buildFish, migrateIds, rollFish, thumbURL, updateFish } from './fish.js';
 import { initAudio, SFX, setSound, soundOn, duckMusic } from './audio.js';
 
@@ -17,7 +18,7 @@ let save = { c: {}, total: 0, v: SAVE_V };
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.c) save = s; } catch (e) { }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { } };
 // 魚の番号が変わったら、前の番号の記録を読み替える（fish.js の migrateIds）
-if (save.v !== SAVE_V) { save.c = migrateIds(save.c, save.v); save.v = SAVE_V; persist(); }
+if (save.v !== SAVE_V) { save.c = migrateIds(save.c, save.v); if (save.k) save.k = migrateIds(save.k, save.v); save.v = SAVE_V; persist(); }
 const found = () => FISH.filter(f => save.c[f.id]).length; // 図鑑に出ている魚だけ数える
 
 // ---------------- renderer / scene ----------------
@@ -1086,6 +1087,7 @@ async function reelAndJump(b, f, first, many = false, fmP = prepFish(f, 'air')) 
 function record(f) {
   const isNew = !save.c[f.id];
   save.c[f.id] = (save.c[f.id] || 0) + 1; save.total++;
+  if (f.crown) { save.k = save.k || {}; save.k[f.id] = (save.k[f.id] || 0) + 1; }   // 王冠つきで釣った数
   persist();
   return isNew;
 }
@@ -1293,6 +1295,7 @@ function reveal(f, isNew, fanfare = true, count = 0) {
     rv.querySelector('.rk').textContent = f.r;
     rv.querySelector('.nm').textContent = f.name;
     rv.querySelector('.no').textContent = `No.${String(f.id).padStart(3, '0')}　${RARITY[f.r].name}` + (count ? `　釣った数 ${count}` : '');
+    rv.querySelector('.cw').classList.toggle('on', !!f.crown);
     rv.querySelector('.newb').classList.toggle('on', !!isNew);
     if (fanfare) { SFX.fanfare(f.r); sparkles(f.r === 'N' ? 12 : 20 + RANKS.indexOf(f.r) * 14, f.r); if (isNew) setTimeout(SFX.newbie, 1000); }
     let ready = false; setTimeout(() => ready = true, 600);
@@ -1328,10 +1331,12 @@ function layoutRS() {
   [...g.children].forEach((el, i) => el.style.gridColumn = rem && i >= 10 - rem ? String(start + i - (10 - rem)) : '');
 }
 addEventListener('resize', () => setTimeout(layoutRS, 50));
+// 王冠の印（on: 王冠つきで釣った＝金色、まだ＝黒い影）
+const CK = on => `<svg class="ck ${on ? 'on' : ''}" viewBox="0 0 28 22" aria-label="${on ? '王冠つきで釣った' : '王冠つきはまだ'}"><path d="M4.6 16.4 2.9 7.6a2 2 0 1 1 1.9-.5l4.6 3.4 3.5-6.2a2.1 2.1 0 1 1 2.2 0l3.5 6.2 4.6-3.4a2 2 0 1 1 1.9.5l-1.7 8.8zM4.8 17.8h18.4v2.6H4.8z"/></svg>`;
 function results(list, flags) {
   return new Promise(res => {
     const g = $('rgrid');
-    g.innerHTML = list.map((f, i) => `<div class="cx" style="${cvars(rc(f.r))}" data-i="${i}"><div class="in"><div class="bk"></div><div class="fr">${flags[i] ? '<span class="nw">NEW</span>' : ''}<img alt=""><em>${f.r}</em><b>${f.name}</b></div></div></div>`).join('');
+    g.innerHTML = list.map((f, i) => `<div class="cx" style="${cvars(rc(f.r))}" data-i="${i}"><div class="in"><div class="bk"></div><div class="fr">${flags[i] ? '<span class="nw">NEW</span>' : ''}${f.crown ? CK(true) : ''}<img alt=""><em>${f.r}</em><b>${f.name}</b></div></div></div>`).join('');
     const cards = [...g.children];
     cards.forEach((c, i) => c.querySelector('img').src = thumb(list[i]));
     $('rs').classList.add('on'); $('rsOk').style.visibility = 'hidden'; layoutRS();
@@ -1373,7 +1378,7 @@ function renderDex() {
   const g = $('dgrid');
   g.innerHTML = list.map(f => {
     const got = !!save.c[f.id];
-    return `<button class="dc ${got ? 'got' : ''}" style="${cvars(rc(f.r))}" data-id="${f.id}"><img alt=""><span class="n">No.${String(f.id).padStart(3, '0')}</span><em>${f.r}</em><b>${got ? f.name : '？？？'}</b><span class="ct">${got ? '×' + save.c[f.id] : '未発見'}</span></button>`;
+    return `<button class="dc ${got ? 'got' : ''}" style="${cvars(rc(f.r))}" data-id="${f.id}">${CK(got && save.k?.[f.id])}<img alt=""><span class="n">No.${String(f.id).padStart(3, '0')}</span><em>${f.r}</em><b>${got ? f.name : '？？？'}</b><span class="ct">${got ? '×' + save.c[f.id] : '未発見'}</span></button>`;
   }).join('');
   const job = ++dexJob, imgs = [...g.querySelectorAll('img')];
   let i = 0;
@@ -1389,7 +1394,7 @@ $('dgrid').onclick = e => {
   const c = e.target.closest('.dc'); if (!c) return;
   const f = FISH[c.dataset.id - 1];
   if (!save.c[f.id]) { SFX.click(); return; }
-  reveal(f, false, false, save.c[f.id]);
+  reveal({ ...f, crown: !!save.k?.[f.id] }, false, false, save.c[f.id]);   // 王冠つきで釣ったことがあれば王冠を見せる
 };
 $('dexBtn').onclick = () => { if (busy) return; SFX.click(); $('dx').classList.add('on'); renderDex(); };
 $('dxClose').onclick = () => { SFX.click(); $('dx').classList.remove('on'); };
@@ -1423,7 +1428,7 @@ async function warmUp() {
   g.add(new THREE.Mesh(new THREE.RingGeometry(.85, 1, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })));
   g.add(new THREE.Sprite(new THREE.SpriteMaterial({ map: RAYS, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })));
   try {
-    keepFish = await buildFish(FISH[0], 'air'); // シーンには入れない（入れると消したときに捨てられる）
+    keepFish = await buildFish({ ...FISH[0], crown: true }, 'air'); // シーンには入れない（入れると消したときに捨てられる）
     await compileAll(keepFish);
     await rvR.compileAsync(keepFish, rvC, rvS);
   } catch (e) { console.warn('warm fish', e); }
@@ -1443,7 +1448,7 @@ $('go').onclick = () => {
   $('start').classList.remove('on'); showCtl(true);
   msg('ボタンを押して釣りをはじめよう', '#fff', true, 2.5);
   // 王冠つきの魚の見本（?crown を付けて開いたときだけ。釣った記録には入らない）
-  if (/[?&]crown/.test(location.search)) { const f = FISH.find(f => f.key === 'nanyouhagi'); reveal({ ...f, name: '王冠の' + f.name, crown: true }, false); }
+  if (/[?&]crown/.test(location.search)) { const f = FISH.find(f => f.key === 'nanyouhagi'); reveal({ ...f, crown: true }, false); }
 };
 
 resize(); updateHUD();
@@ -1451,4 +1456,4 @@ renderer.setAnimationLoop(loop);
 loaded.then(() => { $('load').textContent = '釣り場を準備中… 99%'; return warmUp(); }).then(() => { $('load').style.display = 'none'; $('go').style.display = ''; })
   .catch(e => { $('load').textContent = '読み込みに失敗しました: ' + e.message; });
 // 確認用（?debug のときだけ中身を見られるようにする）
-if (/[?&]debug/.test(location.search)) window.__g = { THREE, scene, camera, rig, clock, step: n => { const g = clock.getDelta; clock.getDelta = () => .05; for (let i = 0; i < n; i++) loop(); clock.getDelta = g; }, renderer, beamMat, water, setSpot, walkTo, SPOTS, sunL, aimSun, FISH, buildFish, rvR, rvS, rvC, reveal, bobbers, spray, ripple, setBend: v => { rodBendT = v; } };
+if (/[?&]debug/.test(location.search)) window.__g = { THREE, scene, camera, rig, clock, step: n => { const g = clock.getDelta; clock.getDelta = () => .05; for (let i = 0; i < n; i++) loop(); clock.getDelta = g; }, renderer, beamMat, water, setSpot, walkTo, SPOTS, sunL, aimSun, FISH, buildFish, fits, rvR, rvS, rvC, reveal, bobbers, spray, ripple, setBend: v => { rodBendT = v; } };

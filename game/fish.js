@@ -5,7 +5,7 @@ import * as KIT from './fish-kit.js';
 import DATA from './fishdata.js';
 import { loadSquids, createSquid } from './squid-kit.js';     // イカ・エビは Squid & Shrimp Kit（なちゃっと水族館, CC0）
 import { createShrimp } from './shrimp-kit.js';
-import { wearCrown } from './crown.js';
+import { floatCrown, wearCrown } from './crown.js';
 
 export const RARITY = {
   N: { c: '#b4c0cb', w: 55, star: 1, name: 'ノーマル' },
@@ -150,6 +150,7 @@ export function updateFish(dt) {
 // 長さ1・中心原点・頭が+X の魚を返す。fish.userData.actor.setMotion('air') などで動きを変えられる
 // イカ・エビ（魚と同じく、長さ1・中心原点・頭が+X にそろえる。動きはキットのまま）
 const OTHER = { aoriika: ['squid', 'aori'], kouika: ['squid', 'kouika'], tenagaebi: ['shrimp', 'tenaga'], redbee: ['shrimp', 'redbee'] };
+const CROWN_AT = { aoriika: [.22, .15, .065], kouika: [.22, .15, .065], tenagaebi: [.27, .16, .07], redbee: [.3, .155, .075] };   // 王冠の場所（x, y, 大きさ）
 let squidLoad = null;
 async function buildOther(f) {
   const c = new THREE.Group(), turn = new THREE.Group(), mid = new THREE.Group();
@@ -186,6 +187,7 @@ async function buildOther(f) {
     a = { object: c, info: { id: f.key }, update(dt) { s.update(dt); keep(); }, setMotion() { }, dispose() { s.dispose(); }, mesh: { mouth() { }, mouthMax: 0 } };
     s.update(1 / 60); keep();
   }
+  if (f.crown) floatCrown(a, c, ...CROWN_AT[f.key]);
   live.add(a);
   const g = new THREE.Group();
   g.add(c);
@@ -220,7 +222,9 @@ export function rollRarity(min = 'N') {
   for (const r of pool) { x -= RARITY[r].w; if (x <= 0) return r; }
   return pool[0];
 }
+// 王冠つきになる確率。1 にしている間は必ず付く（試しの間だけ。ごく稀にするときは .001 などにする）
+const CROWN_RATE = 1;
 export function rollFish(min = 'N') {
   const r = rollRarity(min), list = FISH.filter(f => f.r === r);
-  return list[Math.floor(Math.random() * list.length)];
+  return { ...list[Math.floor(Math.random() * list.length)], crown: Math.random() < CROWN_RATE };
 }
