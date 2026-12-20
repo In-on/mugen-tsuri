@@ -19,6 +19,9 @@ try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.c) save = s; }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { } };
 // 魚の番号が変わったら、前の番号の記録を読み替える（fish.js の migrateIds）
 if (save.v !== SAVE_V) { save.c = migrateIds(save.c, save.v); if (save.k) save.k = migrateIds(save.k, save.v); save.v = SAVE_V; persist(); }
+// 図鑑と王冠の一時的な全開放。見た目だけで、釣った記録（save）は変えない。false にすると元の図鑑に戻る
+const DEX_ALL = true;
+const hasFish = f => DEX_ALL || !!save.c[f.id], hasCrown = f => DEX_ALL || !!save.k?.[f.id];
 const found = () => FISH.filter(f => save.c[f.id]).length; // 図鑑に出ている魚だけ数える
 
 // ---------------- renderer / scene ----------------
@@ -1370,20 +1373,20 @@ $('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return;
 let dexJob = 0;
 function renderDex() {
   for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.r === tab);
-  const n = found();
+  const n = FISH.filter(hasFish).length;
   const pc = Math.floor(n / FISH.length * 100);
   $('dxc').textContent = `${n}/${FISH.length}種　${pc}%`;
   $('dxb').style.width = pc + '%';
   // レア度ごとの、王冠つきで釣った種類の数
   $('dxk').innerHTML = CK(true) + RANKS.map(r => {
-    const all = FISH.filter(f => f.r === r), k = all.filter(f => save.k?.[f.id]).length;
+    const all = FISH.filter(f => f.r === r), k = all.filter(hasCrown).length;
     return `<span class="${k === all.length ? 'full' : ''}" style="${cvars(rc(r))}"><em>${r}</em>${k}/${all.length}</span>`;
   }).join('');
   const list = FISH.filter(f => tab === 'ALL' || f.r === tab);
   const g = $('dgrid');
   g.innerHTML = list.map(f => {
-    const got = !!save.c[f.id];
-    return `<button class="dc ${got ? 'got' : ''}" style="${cvars(rc(f.r))}" data-id="${f.id}">${CK(got && save.k?.[f.id])}<img alt=""><span class="n">No.${String(f.id).padStart(3, '0')}</span><em>${f.r}</em><b>${got ? f.name : '？？？'}</b><span class="ct">${got ? '×' + save.c[f.id] : '未発見'}</span></button>`;
+    const got = hasFish(f), n = save.c[f.id];
+    return `<button class="dc ${got ? 'got' : ''}" style="${cvars(rc(f.r))}" data-id="${f.id}">${CK(got && hasCrown(f))}<img alt=""><span class="n">No.${String(f.id).padStart(3, '0')}</span><em>${f.r}</em><b>${got ? f.name : '？？？'}</b><span class="ct">${n ? '×' + n : got ? '開放中' : '未発見'}</span></button>`;
   }).join('');
   const job = ++dexJob, imgs = [...g.querySelectorAll('img')];
   let i = 0;
@@ -1398,8 +1401,8 @@ function renderDex() {
 $('dgrid').onclick = e => {
   const c = e.target.closest('.dc'); if (!c) return;
   const f = FISH[c.dataset.id - 1];
-  if (!save.c[f.id]) { SFX.click(); return; }
-  reveal({ ...f, crown: !!save.k?.[f.id] }, false, false, save.c[f.id]);   // 王冠つきで釣ったことがあれば王冠を見せる
+  if (!hasFish(f)) { SFX.click(); return; }
+  reveal({ ...f, crown: hasCrown(f) }, false, false, save.c[f.id] || 0);   // 王冠つきで釣ったことがあれば王冠を見せる
 };
 $('dexBtn').onclick = () => { if (busy) return; SFX.click(); $('dx').classList.add('on'); renderDex(); };
 $('dxClose').onclick = () => { SFX.click(); $('dx').classList.remove('on'); };
