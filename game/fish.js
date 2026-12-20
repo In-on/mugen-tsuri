@@ -7,17 +7,29 @@ import { loadSquids, createSquid } from './squid-kit.js';     // イカ・エビ
 import { createShrimp } from './shrimp-kit.js';
 
 export const RARITY = {
-  N: { c: '#b4c0cb', w: 52, star: 1, name: 'ノーマル' },
-  R: { c: '#3fa9ff', w: 30, star: 2, name: 'レア' },
-  SR: { c: '#c47bff', w: 13, star: 3, name: 'スーパーレア' },
-  UR: { c: '#ffc531', w: 5, star: 4, name: 'ウルトラレア' },
+  N: { c: '#b4c0cb', w: 55, star: 1, name: 'ノーマル' },
+  R: { c: '#3fa9ff', w: 32, star: 2, name: 'レア' },
+  SR: { c: '#c47bff', w: 12.5, star: 3, name: 'スーパーレア' },
+  UR: { c: '#ffc531', w: .5, star: 4, name: 'ウルトラレア' },
 };
 export const RANKS = ['N', 'R', 'SR', 'UR'];
 const ALL_RANKS = [...RANKS, 'LR'];   // LR は v17 まであったレア度（前の記録の読み替えにだけ使う）
-// いまのレア度：UR はこの6種だけ。fishdata.js で UR・LR のほかの魚は SR にする
-// （fishdata.js のレア度は前の番号の計算に使うので、書き換えずここで読み替える）
-const UR_NOW = new Set(['koi_ogon', 'jinbei', 'redbee', 'aoriika', 'asianarowana', 'gamingchinanago']);
-const rNow = d => UR_NOW.has(d[0]) ? 'UR' : d[2] === 'UR' || d[2] === 'LR' ? 'SR' : d[2];
+// いまのレア度（見た目の華やかさ・人気・めずらしさで決めた）。ここに無い魚は N
+// （fishdata.js のレア度は前の番号の計算に使うので、書き換えずここで決める。変えると番号がずれるので SAVE_V を上げて OLD_KEYS に今の並びを足す）
+const RANK_NOW = {
+  UR: 'koi_ogon jinbei redbee aoriika asianarowana gamingchinanago tatsunootoshigo',
+  SR: 'kuromaguro napoleon kobudai kue kinmedai nodoguro matoudai koi_showa koi_kohaku nishikigoi discus_turq discus_blue discus_red silverarowana gar kouika '
+    + 'mandarin nanyouhagi kakurekumanomi tatejima mongara minokasago tsubameuo chinanago nishikianago ranchu oranda piranha kihada madai torafugu houbou shiira',
+  R: 'shimaaji tenagaebi hiramasa hirame ayu ishigakidai ishidai amadai kanpachi katsuo mahata managatsuo akahata utsubo apisto unagi togecho '
+    + 'seabass tachiuo sawara buri kurodai shibudai kijihata itoyori shirozake royalgramma amago nijimasu yamame iwana blackbass oscar kagokakidai kawahagi azumanishiki shubunkin ryukin '
+    + 'kamuruchi youkihi miyuki germanram clownloach dwarfgourami pearlgourami angelfish akanehanagoi honsomewake somewake hatatate harisenbon fueyakko kiirohagi '
+    + 'guppy abeny electricyellow congotetra neonrainbow pandacory sterbai glasscat rurisuzume oikawa_male2 oyanirami',
+};
+const RANK_OF = Object.fromEntries(Object.entries(RANK_NOW).flatMap(([r, ks]) => ks.split(' ').map(k => [k, r])));
+const rNow = d => RANK_OF[d[0]] || 'N';
+// v18 のレア度（UR は6種、ほかの UR・LR は SR）
+const UR18 = new Set(['koi_ogon', 'jinbei', 'redbee', 'aoriika', 'asianarowana', 'gamingchinanago']);
+const r18 = d => UR18.has(d[0]) ? 'UR' : d[2] === 'UR' || d[2] === 'LR' ? 'SR' : d[2];
 // お休み中の魚（図鑑にも釣りにも出さない。番号は末尾にまとめるので、ほかの魚の番号は変わらない。釣った記録は消さずに残す）
 // ここから外して戻すときは、番号がずれるので SAVE_V を上げて OLD_KEYS に今の並びを足す
 const HIDDEN = new Set(['cosmoguppy', 'akebonogoi', 'nijihanekumanomi', 'sakuraerauo', 'shabonuo', 'aobianko']);
@@ -47,7 +59,8 @@ const DROPPED8 = new Set(['betta_pink', 'betta_blue']);   // v8 で抜いた魚�
 //  v15: ホホジロザメとハーフムーンベタを抜いた（お休み中の魚の番号が2つ詰まる）
 //  v16: シーラカンス・ノゴイ・過背金龍・チョウザメを抜いた（作った魚はジンベエザメだけ）
 //  v17: LR にアオリイカ・テナガエビ・コウイカ・レッドビーシュリンプを足した（ジンベエザメのうしろに入り、お休み中の魚の番号が4つずれる）
-//  v18: LR をなくし、UR を6種だけにした（ほかの UR・LR は SR へ。いまの並び）
+//  v18: LR をなくし、UR を6種だけにした（ほかの UR・LR は SR へ）
+//  v19: UR にタツノオトシゴを足し、N・R・SR を振り分け直した（いまの並び）
 const WAS_LR = new Set(['gamingchinanago', 'kuromaguro', 'asianarowana', 'napoleon', 'nishikigoi']);
 const ADDED6 = new Set(['coelacanth', 'betta_pink', 'betta_blue', 'jinbei', 'nogoi', 'dorado', 'kahaikinryu', 'chouzame', 'hohojiro', 'betta_rose', 'aoriika', 'tenagaebi', 'kouika', 'redbee']);   // v6 から後に足した魚（v5 までの並びには無い）
 const ADDED17 = new Set(['aoriika', 'tenagaebi', 'kouika', 'redbee']);
@@ -80,10 +93,11 @@ OLD_KEYS[14] = withHiddenLast(order14.filter(k => !ADDED17.has(k)));
 OLD_KEYS[15] = withHiddenLast(order15.filter(k => !ADDED17.has(k)));
 OLD_KEYS[16] = withHiddenLast(order.filter(k => !ADDED17.has(k)));
 OLD_KEYS[17] = withHiddenLast(order);
+OLD_KEYS[18] = withHiddenLast(sortKeys(r18).filter(k => !DROP.has(k)));
 const ALL = withHiddenLast(sortKeys(rNow).filter(k => !DROP.has(k))).map((key, i) => ({ id: i + 1, key, name: byKey[key][1], r: rNow(byKey[key]) }));
 export const FISH = ALL.filter(f => !HIDDEN.has(f.key));
 const NEW_ID = Object.fromEntries(ALL.map(f => [f.key, f.id]));
-export const SAVE_V = 18;
+export const SAVE_V = 19;
 export function migrateIds(c, v) {
   const keys = OLD_KEYS[v] || OLD_KEYS[1], o = {};
   for (const [id, n] of Object.entries(c)) { const k = keys[id - 1]; if (k && NEW_ID[k]) o[NEW_ID[k]] = n; }
@@ -196,10 +210,11 @@ export async function buildFish(f, motion = 'swim') {
   return c;
 }
 
+// min を付けると、それより下のレア度は出ない（10連の SR 以上確定など）。UR の確率は min を付けても上がらない
 export function rollRarity(min = 'N') {
-  const i = RANKS.indexOf(min), from = i < 0 ? RANKS.length - 1 : i, pool = RANKS.slice(from);
-  const tot = pool.reduce((a, r) => a + RARITY[r].w, 0);
-  let x = Math.random() * tot;
+  const pool = RANKS.slice(Math.max(0, RANKS.indexOf(min)), -1);
+  if (!pool.length || Math.random() * 100 < RARITY.UR.w) return 'UR';
+  let x = Math.random() * pool.reduce((a, r) => a + RARITY[r].w, 0);
   for (const r of pool) { x -= RARITY[r].w; if (x <= 0) return r; }
   return pool[0];
 }
