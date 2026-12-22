@@ -323,7 +323,7 @@ const HTML = `
 <div id="aqstick" aria-label="移動スティック"><i></i></div>
 <div class="aqbar" id="aqbar"></div>
 <div id="aqsheet"><div class="aqcard"><div class="aqhd"><b id="aqst"></b><button class="pill" id="aqsc">閉じる</button></div><div id="aqin"></div><div class="dgrid" id="aqgrid"></div></div></div>
-<div id="aqveil"><b>AQUA</b><i>水槽に明かりを入れています…</i></div>`;
+<div id="aqveil"><b>AQUA</b><i>水槽に明かりを入れています…</i><i class="aqhint">スマホを横にして見てください</i></div>`;
 
 // ctx：main.js から借りるもの（描画装置、保存、魚、音など）
 export function createAqua(ctx) {
@@ -569,13 +569,24 @@ export function createAqua(ctx) {
   };
   $('aqout').onclick = () => { SFX.click(); if (focus) { home(); ui(); } else ctx.leave(); };
 
+  // ---- 横向きの画面 ----
+  // iPhone の Safari はページから画面の向きを変えられないので、縦持ちの間は部屋とボタンを丸ごと90度回して描く。
+  // 本体が横向きになったら（画面の回転がオンのとき）、回さずにそのまま描く。
+  const touch = navigator.maxTouchPoints > 0; let rot = false, vw = innerWidth, vh = innerHeight;
+  const at = e => rot ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY];   // 指の位置を、回した画面の中の位置に直す
+  function turn() {
+    rot = on && touch && innerWidth < innerHeight; vw = rot ? innerHeight : innerWidth; vh = rot ? innerWidth : innerHeight;
+    const c = document.body.classList; c.toggle('aqrot', rot); c.toggle('aqwide', on && vw > vh);
+    document.body.style.setProperty('--aw', vw + 'px'); document.body.style.setProperty('--ah', vh + 'px');
+  }
+
   // ---- 見る・歩く ----
   const LIM = .35;
   // 移動スティック：倒した向きへ、見ている方向を基準に歩く
   const stick = { x: 0, y: 0, id: null }, pad = $('aqstick'), R = 38;
   function stickOff() { stick.x = stick.y = 0; stick.id = null; pad.classList.remove('on'); pad.firstElementChild.style.transform = ''; }
   function stickTo(e) {
-    const b = pad.getBoundingClientRect(); let x = (e.clientX - b.left - b.width / 2) / R, y = (e.clientY - b.top - b.height / 2) / R; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
+    const b = pad.getBoundingClientRect(); const sx = (e.clientX - b.left - b.width / 2) / R, sy = (e.clientY - b.top - b.height / 2) / R; let x = rot ? sy : sx, y = rot ? -sx : sy; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
     pad.firstElementChild.style.transform = `translate(${x * R}px,${y * R}px)`; const m = Math.min(1, l), k = m < .14 ? 0 : (m - .14) / .86 / (m || 1); stick.x = x * k; stick.y = y * k;
   }
   pad.addEventListener('pointerdown', e => { e.stopPropagation(); if (stick.id !== null) return; stick.id = e.pointerId; try { pad.setPointerCapture(e.pointerId); } catch (_) { } pad.classList.add('on'); stickTo(e); });
@@ -606,15 +617,15 @@ export function createAqua(ctx) {
     to.yaw = nearest(Math.atan2(to.p.x - t.at.x, to.p.z - t.at.z)); to.pitch = Math.atan2(t.at.y - to.p.y - .04, dist);
   }
   const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), plane = new THREE.Plane(V3(0, 1, 0), 0), hitP = V3();
-  const cast = e => { ptr.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); cam.updateMatrixWorld(true); ray.setFromCamera(ptr, cam); };
+  const cast = e => { const [x, y] = at(e); ptr.set(x / vw * 2 - 1, 1 - y / vh * 2); cam.updateMatrixWorld(true); ray.setFromCamera(ptr, cam); };
   let drag = null;
   function dragTank(e) {
     cast(e); if (!ray.ray.intersectPlane(plane, hitP)) return; const t = placing.t, [a, b] = half(t), g = v => Math.round(v / .05) * .05;
     t.put.x = clamp(g(hitP.x), -X + a + .06, X - a - .06); t.put.z = clamp(g(hitP.z), -Z + b + .06, Z - b - .06); moveTank(t); mark(); to.p.x = t.put.x * .85;   // 部屋のはしまで置けるように、横へついていく
   }
-  el.addEventListener('pointerdown', e => { if (e.target !== el || drag) return; drag = { x: e.clientX, y: e.clientY, yaw: to.yaw, pitch: to.pitch, m: 0, id: e.pointerId }; el.setPointerCapture(e.pointerId); if (placing) dragTank(e); });
+  el.addEventListener('pointerdown', e => { if (e.target !== el || drag) return; const [x, y] = at(e); drag = { x, y, yaw: to.yaw, pitch: to.pitch, m: 0, id: e.pointerId }; el.setPointerCapture(e.pointerId); if (placing) dragTank(e); });
   el.addEventListener('pointermove', e => {
-    if (!drag || e.pointerId !== drag.id) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.m = Math.max(drag.m, Math.hypot(dx, dy));
+    if (!drag || e.pointerId !== drag.id) return; const [x, y] = at(e), dx = x - drag.x, dy = y - drag.y; drag.m = Math.max(drag.m, Math.hypot(dx, dy));
     if (placing) return dragTank(e); if (drag.m < 8) return;
     to.yaw = drag.yaw + dx * .0042; to.pitch = clamp(drag.pitch + dy * .0032, -.9, .7);
   });
@@ -627,7 +638,7 @@ export function createAqua(ctx) {
   });
 
   // ---- 毎コマ ----
-  function size() { cam.aspect = innerWidth / innerHeight; cam.fov = cam.aspect < 1 ? 68 : 50; cam.updateProjectionMatrix(); }
+  function size() { stickOff(); drag = null; turn(); if (on) renderer.setSize(vw, vh, false); cam.aspect = vw / vh; cam.fov = cam.aspect < 1 ? 68 : 50; cam.updateProjectionMatrix(); if (on && focus) look(focus); }
   const fr = new THREE.Frustum(), fm = new THREE.Matrix4(), sph = new THREE.Sphere(), bias = new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1);
   function draw(c) { renderer.autoClear = true; renderer.render(room, c); renderer.autoClear = false; renderer.render(wet, c); renderer.autoClear = true; }
   function frameStep(dt, raw) {
@@ -666,7 +677,7 @@ export function createAqua(ctx) {
       line = line.then(() => { busyLine = false; pT = pN = 0; });
     },
     close() {
-      if (placing) endMove(false); stickOff(); drag = null; closeSheet(); on = this.ok = false; el.classList.remove('on'); const ks = new Set();
+      if (placing) endMove(false); stickOff(); drag = null; closeSheet(); on = this.ok = false; turn(); el.classList.remove('on'); const ks = new Set();
       for (const t of tanks) { t.fish.forEach(f => { ks.add(f.key); offFish(f); }); t.fish.length = 0; }
       return ks;
     },
