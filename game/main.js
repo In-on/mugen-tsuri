@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { scaleLook } from './scales.js';
 import { Water } from 'three/addons/objects/Water.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -1464,4 +1465,4 @@ renderer.setAnimationLoop(loop);
 loaded.then(() => { $('load').textContent = '釣り場を準備中… 99%'; return warmUp(); }).then(() => { $('load').style.display = 'none'; $('go').style.display = ''; })
   .catch(e => { $('load').textContent = '読み込みに失敗しました: ' + e.message; });
 // 確認用（?debug のときだけ中身を見られるようにする）
-if (/[?&]debug/.test(location.search)) window.__g = { THREE, scene, camera, rig, clock, step: n => { const g = clock.getDelta; clock.getDelta = () => .05; for (let i = 0; i < n; i++) loop(); clock.getDelta = g; }, renderer, beamMat, water, setSpot, walkTo, SPOTS, sunL, aimSun, FISH, buildFish, fits, rvR, rvS, rvC, reveal, bobbers, spray, ripple, setBend: v => { rodBendT = v; } };
+if (/[?&]debug/.test(location.search)) window.__g = { THREE, scene, camera, rig, clock, step: n => { const g = clock.getDelta; clock.getDelta = () => .05; for (let i = 0; i < n; i++) loop(); clock.getDelta = g; }, renderer, beamMat, water, setSpot, walkTo, SPOTS, sunL, aimSun, FISH, buildFish, scaleLook, fits, rvR, rvS, rvC, reveal, bobbers, spray, ripple, setBend: v => { rodBendT = v; } };
