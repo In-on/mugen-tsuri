@@ -179,16 +179,18 @@ async function buildOther(f) {
     a = { object: c, info: { id: f.key }, update(dt) { s.update(dt); keep(); }, setMotion() { }, dispose() { s.object.removeFromParent(); }, mesh: { mouth() { }, mouthMax: 0 } };
     s.update(1 / 60); keep(); body = s.squid.root;
   } else {
+    let free = false;
     const s = await createShrimp(id, { folder: 'fish/other/', range: .0005 });
     s.setMotion('graze');                            // その場で底の餌をつまむ（歩き回らない）
     mid.add(s.object);
     turn.scale.setScalar(1 / s.length);
     const keep = () => {
+      if (free) return;
       s.object.updateMatrix();
       v.set(-.15 * s.length * 1e3, s.h0 + s.body.lift, 0).applyMatrix4(s.object.matrix);
       mid.position.copy(v).multiplyScalar(-1);
     };
-    a = { object: c, info: { id: f.key }, update(dt) { s.update(dt); keep(); }, setMotion() { }, dispose() { s.dispose(); }, mesh: { mouth() { }, mouthMax: 0 } };
+    a = { object: c, info: { id: f.key }, update(dt) { s.update(dt); keep(); }, setMotion() { }, dispose() { s.dispose(); }, free() { free = true; mid.position.set(0, 0, 0); return s; }, mesh: { mouth() { }, mouthMax: 0 } };
     s.update(1 / 60); keep(); body = s.body.B;
   }
   addWaterLight(c, .7);

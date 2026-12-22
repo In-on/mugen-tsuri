@@ -1,5 +1,6 @@
 // AQUA：釣った王魚をかざる小さな部屋。壁の水槽3つと、床に置ける水槽（3種類）
 // 部屋の光は、水槽の明かり・天井の間接照明をシェーダーで計算して壁や床になじませる（影を焼きこんだような見え方になる）
+import { makeFish, swimFish } from './swim.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -24,13 +25,12 @@ const MAX_PUT = 3;
 const FURN = [[X - .36, .75, .26, .76], [X - .34, -Z + .38, .2, .2], [-X + .36, Z - .5, .18, .18]];   // ベンチと鉢植え：[x, z, 横の半分, 奥行きの半分]
 // 壁の水槽。at：開口の中心、ry：向き
 const WALLS = [
-  { name: '壁の大水槽', w: 4.2, h: 1.5, d: 1.7, at: V3(0, 1.5, -Z), ry: 0, cap: 6, k: 1.2 },
-  { name: '左の水槽（奥）', w: .92, h: 1.42, d: .82, at: V3(-X, 1.45, -1.7), ry: Math.PI / 2, cap: 2, k: .96 },
-  { name: '左の水槽（手前）', w: .92, h: 1.42, d: .82, at: V3(-X, 1.45, .3), ry: Math.PI / 2, cap: 2, k: .96 },
+  { name: '壁の大水槽', w: 4.2, h: 1.5, d: 2.4, at: V3(0, 1.5, -Z), ry: 0, cap: 6, k: 1 },
+  { name: '左の水槽（奥）', w: .92, h: 1.42, d: .82, at: V3(-X, 1.45, -1.7), ry: Math.PI / 2, cap: 2, k: .9 },
+  { name: '左の水槽（手前）', w: .92, h: 1.42, d: .82, at: V3(-X, 1.45, .3), ry: Math.PI / 2, cap: 2, k: .9 },
 ];
 
-// 壁の水槽にしか入れられない大きな魚：[体の長さ(m), 泳ぐ速さ, 曲がる速さ]
-const GIANT = { jinbei: [1.48, .16, .5] };
+const GIANT = { jinbei: 1 };   // 壁の水槽にしか入れられない大きな魚（泳ぎ方と大きさは swim.js）
 
 // ---------------- 質感の画像（その場で描く） ----------------
 function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: true })]; }
@@ -291,7 +291,7 @@ function interior(w, h, d, open, style) {
     g.computeVertexNormals(); add(g, M.sand);
   }
   // 石や草は低く少なめに、三分の一の位置へまとめる。上と中央はあけて、魚の泳ぐ場所にする
-  const small = [], put = (n, x, z, s, ry = 0, up = 0) => { for (const k of KIT[n]) { const o = add(k.geometry, k.material, x * w, sandY(x * w, z * d) + up, z * d); o.scale.setScalar(s * (w > 2 ? 1.22 : 1)); o.rotation.y = ry; if (/hair|fern|crypt|anubias/.test(n)) small.push(o); } };
+  const small = [], rocks = [], put = (n, x, z, s, ry = 0, up = 0) => { for (const k of KIT[n]) { const o = add(k.geometry, k.material, x * w, sandY(x * w, z * d) + up, z * d); o.scale.setScalar(s * (w > 2 ? 1.22 : 1)); o.rotation.y = ry; if (/hair|fern|crypt|anubias/.test(n)) small.push(o); else { const g = k.geometry; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox, e = o.scale.x; rocks.push({ x: x * w, z: z * d, r: Math.max(b.max.x - b.min.x, b.max.z - b.min.z) * .42 * e, h: b.max.y * .85 * e }); } } };
   for (const a of LAYOUT[open ? (h > 1 ? 'tower' : w > 1 ? 'wide' : 'cube') : ['big', 'left1', 'left2'][style]]) put(...a);
   // 水面・光・泡
   const top = add(new THREE.PlaneGeometry(w, d), M.top, 0, h - .03, 0); top.rotation.x = -Math.PI / 2; top.renderOrder = 1;
@@ -313,7 +313,7 @@ function interior(w, h, d, open, style) {
     for (const s of [-1, 1]) for (const y of [0, h]) { bar(w, e, e, 0, y, s * d / 2); bar(e, e, d, s * w / 2, y, 0); }
   } else add(new THREE.PlaneGeometry(w, h), M.glass, 0, h / 2, d / 2 - .002).renderOrder = 9;
   G.userData.small = small;   // 床の映りこみでは省く小さな草
-  return { G, sandY };
+  return { G, sandY, rocks };
 }
 
 // ---------------- 部屋 ----------------
@@ -412,7 +412,7 @@ export function createAqua(ctx) {
     await breathe();
     for (let i = 0; i < WALLS.length; i++) {
       const w = WALLS[i], t = { ...w, i, keys: st.w[i], fish: [], ry: w.ry }; seed = 100 + i * 31;
-      const { G, sandY } = interior(w.w + .06, w.h + .06, w.d, false, i); t.sandY = sandY;
+      const { G, sandY, rocks } = interior(w.w + .06, w.h + .06, w.d, false, i); t.sandY = sandY; t.rocks = rocks;
       G.rotation.y = w.ry; const nrm = V3(Math.sin(w.ry), 0, Math.cos(w.ry));
       G.position.copy(w.at).addScaledVector(nrm, -w.d / 2 - .012); G.position.y -= w.h / 2 + .03; t.G = G; t.nrm = nrm; wet.add(G); frame(w);
       light(i, w.at, V3(Math.cos(w.ry), 0, -Math.sin(w.ry)), w.w, w.h, nrm, i ? 1.15 : 1.5);
@@ -426,7 +426,7 @@ export function createAqua(ctx) {
   // ---- 床に置く水槽 ----
   function addTank(d) {
     const T = TANKS[d.type], t = { ...T, put: d, keys: d.f, fish: [] }; seed = 300 + T.cap * 7 + Math.round(T.h * 40) + st.t.indexOf(d) * 13;
-    const { G, sandY } = interior(T.w, T.h, T.d, true, st.t.indexOf(d) + T.cap); t.G = G; t.sandY = sandY; addWaterLight(G, .5); wet.add(G);
+    const { G, sandY, rocks } = interior(T.w, T.h, T.d, true, st.t.indexOf(d) + T.cap); t.G = G; t.sandY = sandY; t.rocks = rocks; addWaterLight(G, .5); wet.add(G);
     const b = t.body = new THREE.Group(), box = (w, h, dd, m, y, r = 0) => { const o = new THREE.Mesh(r ? new RoundedBoxGeometry(w, h, dd, 3, r) : new THREE.BoxGeometry(w, h, dd), m); o.position.y = y; b.add(o); return o; };
     const m = d.type === 'cube' ? M.walnut : M.black, s = T.stand;
     box(T.w + .02, s - .06, T.d + .02, m, .05 + (s - .06) / 2, .008); box(T.w - .05, .05, T.d - .05, M.black, .025); box(T.w + .03, .014, T.d + .03, M.black, s - .005);
@@ -457,49 +457,18 @@ export function createAqua(ctx) {
   }
 
   // ---- 魚 ----
-  const CM = { aoriika: 35, kouika: 20, tenagaebi: 9, redbee: 3 }, LOW = new Set(['tenagaebi', 'redbee', 'hirame', 'makogarei', 'chinanago', 'nishikianago', 'gamingchinanago']);
   let line = Promise.resolve();
   const addFish = (t, key) => line = line.then(() => loadFish(t, key)).catch(e => console.warn('aqua fish', key, e));   // 1匹ずつ順番に用意する
   async function loadFish(t, key) {
     if (!on || !tanks.includes(t) || t.fish.filter(f => f.key === key).length >= t.keys.filter(k => k === key).length) return;
     const big = GIANT[key]; await shrinkFish(byKey[key], big ? 2048 : 1024);
-    const m = await buildFish({ ...byKey[key], crown: true }), g = new THREE.Group(), cm = m.userData.actor.info.typicalCm || CM[key] || 25;
+    const m = await buildFish({ ...byKey[key], crown: true });
     if (!on || !tanks.includes(t)) { m.userData.actor.seen = true; return; }
-    m.rotation.set(0, 0, 0); g.add(m);
-    const l = big ? Math.min(big[0], t.w * .74, t.d * .88) : Math.min(clamp(.1 * cm ** .38, .17, .6) * t.k, t.w * .4, t.d * .86); g.scale.setScalar(l);
-    const f = { key, g, m, l, v: big ? big[1] : 0, turn: big ? big[2] : 1.1, low: LOW.has(key), yaw: rand() * 6.3, sp: rr(.75, 1.25), p: V3(), to: V3(), wait: 0, show: 0 };
     await ctx.ready(m, cam, wet);
     if (!on || !tanks.includes(t)) { m.userData.actor.seen = true; return; }
-    aim(t, f); f.p.copy(f.to); aim(t, f);
-    t.fish.push(f); t.G.add(g);
+    const f = makeFish(t, key, m); t.fish.push(f); t.G.add(f.g);
   }
   function offFish(f) { f.g.removeFromParent(); f.m.userData.actor.seen = true; wet.updateMatrixWorld(); }
-  function aim(t, f) {
-    const lo = .12 + f.l * .22, hi = t.h - .1 - f.l * .42;
-    let bd = -1; const q = V3();   // ほかの魚が向かう所から、なるべく離れた場所をえらぶ
-    for (let i = 0; i < 6; i++) {
-      q.set(rr(-.5, .5) * Math.max(0, t.w - f.l * .7), f.low ? lo : lerp(lo, Math.max(lo, hi), rand()), rr(-.42, .42) * Math.max(0, t.d - f.l * .5));
-      const dd = Math.min(9, ...t.fish.filter(o => o !== f).map(o => Math.min(q.distanceTo(o.to), q.distanceTo(o.p)))); if (dd > bd) { bd = dd; f.to.copy(q); }
-    }
-    f.wait = rr(5, 11);
-  }
-  function swim(t, f, dt) {
-    f.show = Math.min(1, f.show + dt * 1.6); f.g.scale.setScalar(f.l * (1 - (1 - f.show) ** 3));
-    const dx = f.to.x - f.p.x, dz = f.to.z - f.p.z, far = Math.hypot(dx, dz); f.wait -= dt;
-    if (far < f.l * .5 || f.wait < 0) aim(t, f);
-    let want = Math.atan2(-dz, dx);
-    for (const o of t.fish) if (o !== f) { const ax = f.p.x - o.p.x, az = f.p.z - o.p.z, dd = Math.hypot(ax, az, (f.p.y - o.p.y) * 1.5), r = (f.l + o.l) * .5; if (dd < r && !(f.v && !o.v)) { const h = o.v && !f.v ? 7 : 1; f.p.y += Math.sign(f.p.y - o.p.y || .5) * (1 - dd / r) * .06 * h * dt; f.p.z += Math.sign(az || .5) * (1 - dd / r) * .05 * h * dt; } }
-    let df = Math.atan2(Math.sin(want - f.yaw), Math.cos(want - f.yaw)); f.yaw += clamp(df, -1, 1) * dt * f.turn;
-    const v = f.l * (f.v || (f.low ? .12 : .34)) * f.sp * (.35 + .65 * Math.max(0, Math.cos(df)));
-    f.p.x += Math.cos(f.yaw) * v * dt; f.p.z -= Math.sin(f.yaw) * v * dt;
-    const vy = clamp(f.to.y - f.p.y, -1, 1) * .22; f.p.y += vy * dt;
-    // ガラスにぶつからないように
-    const mx = Math.max(0, t.w / 2 - .03 - (Math.abs(Math.cos(f.yaw)) * .5 + .1) * f.l), mz = Math.max(0, t.d / 2 - .03 - (Math.abs(Math.sin(f.yaw)) * .5 + .1) * f.l);
-    if (Math.abs(f.p.x) > mx || Math.abs(f.p.z) > mz) f.wait -= dt * 3;
-    f.p.x += (clamp(f.p.x, -mx, mx) - f.p.x) * Math.min(1, dt * 6); f.p.z += (clamp(f.p.z, -mz, mz) - f.p.z) * Math.min(1, dt * 6);
-    f.p.y = clamp(f.p.y, t.sandY(f.p.x, f.p.z) + f.l * .2, t.h - .06 - f.l * .3);
-    f.g.position.copy(f.p); f.g.rotation.set(0, f.yaw, clamp(vy * 1.6, -.3, .3), 'YXZ');
-  }
 
   // ---- 王魚の数 ----
   const own = f => AQ_ALL ? Infinity : (save.k && save.k[f.id]) || 0, used = k => tanks.reduce((n, t) => n + t.keys.filter(x => x === k).length, 0);
@@ -646,7 +615,7 @@ export function createAqua(ctx) {
     eye.p.lerp(to.p, k); eye.yaw += (to.yaw - eye.yaw) * k; eye.pitch += (to.pitch - eye.pitch) * k;
     cam.position.copy(eye.p); cam.position.y += Math.sin(uT.value * .9) * .004; cam.rotation.set(eye.pitch, eye.yaw, 0); cam.updateMatrixWorld(true);
     fr.setFromProjectionMatrix(fm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse.copy(cam.matrixWorld).invert()));
-    for (const t of tanks) { t.fish.forEach(f => swim(t, f, dt)); sph.center.copy(t.at).addScaledVector(t.nrm, t.put ? 0 : -t.d / 2); sph.radius = Math.hypot(t.w, t.h, t.d) / 2; t.see = fr.intersectsSphere(sph); }
+    for (const t of tanks) { t.fish.forEach(f => swimFish(t, f, dt)); sph.center.copy(t.at).addScaledVector(t.nrm, t.put ? 0 : -t.d / 2); sph.radius = Math.hypot(t.w, t.h, t.d) / 2; t.see = fr.intersectsSphere(sph); }
     ctx.tick(dt);
     M.bubble.uniforms.px.value = renderer.domElement.height * .9;
     waterLook.value.x = uT.value; waterLook.value.y = .75; renderer.toneMappingExposure = 1.12;

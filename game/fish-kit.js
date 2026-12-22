@@ -944,6 +944,7 @@ uniform vec4 uCraft; //無限釣り: 作った魚のヒレを前から後ろへ�
 uniform vec4 uEyeAim, uPect2, uRibbon, uPectNew, uPectNew2, uPectNew3, uPectNew4, uPectNew5, uPectNew6;
 uniform vec2 uBend2;
 uniform vec4 uBend3;
+uniform vec4 uHook; // 無限釣り: 首から先を腹側へ曲げる（角度, 曲げはじめ, 曲げる長さ, 0）
 uniform vec4 uLeg;
 const vec3 LEG_HIP = ${glv3(LEG.hip)}, LEG_KNEE = ${glv3(LEG.knee)};
 const vec3 LEG_FOLD_HIP = ${glv3(LEG.foldHip)}, LEG_FOLD_KNEE = ${glv3(LEG.foldKnee)}, LEG_FOLD_YAW = ${glv3(LEG.foldYaw)};
@@ -1417,6 +1418,13 @@ if (uBend3 != vec4(0.0)) {
   fishP.z = c3.y - a3 * sth + b3 * cth;
   objectNormal = vec3(objectNormal.x * cth + objectNormal.z * sth, objectNormal.y, -objectNormal.x * sth + objectNormal.z * cth);
 }
+float hu = uHook.y - (uSnout - fishP.x) / uLen;
+if (uHook.x != 0.0 && hu > 0.0) {
+  float hk = uHook.x / uHook.z, hv = min(hu, uHook.z), hp = hk * hv, hr = hu - hv, hs = sin(hp), hc = cos(hp), hy = fishP.y;
+  fishP.x = uSnout - uHook.y * uLen + (hs / hk + hr * hc) * uLen + hy * hs;
+  fishP.y = -((1.0 - hc) / hk + hr * hs) * uLen + hy * hc;
+  objectNormal.xy = vec2(objectNormal.x * hc + objectNormal.y * hs, objectNormal.y * hc - objectNormal.x * hs);
+}
 if (uRodS.x > 0.0 && fs < uRodS.x) {
   vec2 yz = fishP.yz;
   vec2 nyz = objectNormal.yz;
@@ -1577,6 +1585,7 @@ function swimMaterial(a, instanced = false) {
 		uPectNew6: { value: new THREE.Vector4(0, 0, 0, 0) },
 		uBend2: { value: new THREE.Vector2(0, .55) },
 		uBend3: { value: new THREE.Vector4(0, 0, 0, 0) },
+		uHook: { value: new THREE.Vector4(0, 0, 1, 0) },
 		uLeg: { value: new THREE.Vector4(0, 0, hasLegPart(a.hi) ? 1 : 0, 0) },
 		uGaming: { value: new THREE.Vector4(swim.cosmic ? 2 : swim.picture ? 3 : swim.gaming ? 1 : 0, 0, swim.length, swim.glow || 0) },
 		uRodS: { value: new THREE.Vector4(0, 0, 0, 0) },

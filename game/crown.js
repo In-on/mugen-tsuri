@@ -187,9 +187,11 @@ export function wearCrown(a) {
   };
   const up = a.update.bind(a), end = a.dispose.bind(a);
   let T = 0;
-  const pose = () => { g.position.set(snout - s * L, (body + lift + .07 * r * Math.sin(T * 1.6)) * L, off(s));   // ゆっくり上下に漂う
+  const pose = () => {
+    if (a.crownPose) { tip.rotation.z = 0; a.crownPose(g, { s, r, L, snout, off }); return; }   // 立っている・寝ている魚
+    g.position.set(snout - s * L, (body + lift + .07 * r * Math.sin(T * 1.6)) * L, off(s));   // ゆっくり上下に漂う
     g.rotation.y = Math.atan2(off(s + .02) - off(s - .02), .04 * L); };
-  a.update = dt => { up(dt); T += dt; pose(); c.update(dt); };
+  a.update = dt => { up(dt * (a.rate || 1)); T += dt; pose(); c.update(dt); };   // rate：体の動きの速さ（水槽の魚だけ）
   a.dispose = () => { c.dispose(); lod.remove(g); end(); };
   pose(); c.update(0);
   return c;
