@@ -6,7 +6,7 @@ const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), set = s => new Set(s.spl
 
 // 実物の大きさ(cm)。ここに無い魚は Fish Kit の値
 const CM = {
-  aoriika: 40, kouika: 24, tenagaebi: 9, redbee: 3, kuromaguro: 220, kihada: 160, napoleon: 150, shiira: 120, buri: 90, hiramasa: 100, kanpachi: 110, sawara: 90, kue: 100, katsuo: 65,
+  aoriika: 40, kouika: 24, tenagaebi: 9, redbee: 3, kuromaguro: 220, kihada: 160, napoleon: 95, shiira: 120, buri: 90, hiramasa: 100, kanpachi: 110, sawara: 90, kue: 100, katsuo: 65,
   tachiuo: 110, gar: 100, silverarowana: 85, asianarowana: 65, kobudai: 80, mahata: 75, utsubo: 75, madai: 65, seabass: 75, madara: 80, hirame: 65, chinanago: 55, nishikianago: 55, gamingchinanago: 55,
 };
 // 居場所。FLAT：砂に平たく寝る（値は上になる側）、REST：底で休む、LOW：底の近く、HIGH：水面の近く、CALM：ゆっくり泳ぐ
