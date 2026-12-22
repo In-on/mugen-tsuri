@@ -17,7 +17,7 @@ export function setScale(v, id, a) {
 // ---- 水中の光（釣った後の画面で、魚の体に当たる光） ----
 // 真上からの光で背中が白く照り、水面のゆらぎの光が体の上を流れ、お腹のふちは下からの照り返しで光る
 // x：時刻、y：強さ（釣った後の画面だけ WATER_POWER。釣り場では 0）、z：背中の照り、w：ゆらぎの光
-export const waterLook = { value: new THREE.Vector4(0, 0, .8, 1) };
+export const waterLook = { value: new THREE.Vector4(0, 0, .6, .6) };
 export const WATER_POWER = .7;   // 光全体の強さ（0 で光なし、1 で最大）
 const WATER_HEAD = `
 uniform vec4 uWater;
@@ -42,8 +42,13 @@ if (uWater.y > 0.0) {
   float lit = net * (0.4 + 0.9 * band) * uWater.w;
   float up = smoothstep(-0.5, 0.85, wN.y);
   float amt = uWater.y;
+  // 光の色は、当たった所の魚の色を明るく鮮やかにした色（赤い魚は赤く、青い魚は青く光る。白い所は白いまま）
+  vec3 wC = diffuseColor.rgb;
+  float wL = dot(wC, vec3(0.299, 0.587, 0.114));
+  wC = max(mix(vec3(wL), wC, 1.5), 0.0);
+  wC = mix(vec3(1.0), wC / max(max(wC.r, max(wC.g, wC.b)), 0.04), 0.8);
   // 上は明るく、下は少し暗く。そこへゆらぎの光が流れる
-  vec3 wD = vec3(mix(0.42, 0.66, up)) + vec3(1.0, 1.0, 0.9) * (lit * (0.7 + 1.0 * up) + 0.16 * band * up);
+  vec3 wD = vec3(mix(0.5, 0.74, up)) + wC * (lit * (0.7 + 1.0 * up) + 0.16 * band * up);
   reflectedLight.directDiffuse *= mix(vec3(1.0), wD, amt);
   reflectedLight.indirectDiffuse *= mix(vec3(1.0), wD, amt);
   // 背中の照り：細い照りと、まわりのやわらかいにじみ
@@ -51,10 +56,11 @@ if (uWater.y > 0.0) {
   float nh = max(dot(normal, wH), 0.0);
   float key = (pow(nh, 60.0) * 1.35 + pow(nh, 16.0) * 0.12) * smoothstep(0.08, 0.5, dot(normal, wV));
   reflectedLight.directSpecular *= mix(1.0, 0.25, amt); reflectedLight.indirectSpecular *= mix(1.0, 0.6, amt);
-  reflectedLight.directSpecular += vec3(1.0, 0.99, 0.95) * key * wS * (0.22 + 2.4 * lit + 0.8 * band * band) * uWater.z * amt;
+  reflectedLight.directSpecular += wC * key * wS * (0.22 + 2.4 * lit + 0.8 * band * band) * uWater.z * amt;
+  reflectedLight.directSpecular += wC * lit * up * 0.05 * amt;   // 暗い色の魚でも、ほんのり色づいて見えるように
   // お腹のふちの照り返し
   float rim = pow(1.0 - max(dot(normal, wV), 0.0), 2.6) * smoothstep(0.1, -0.75, wN.y);
-  reflectedLight.directSpecular += (0.35 * vec3(0.85, 1.0, 0.9) + diffuseColor.rgb) * rim * 0.7 * amt;
+  reflectedLight.directSpecular += (0.25 * wC + diffuseColor.rgb) * rim * 0.45 * amt;
 }
 `;
 export const WATER_FISH = waterLight('scaleShine');
