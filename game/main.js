@@ -1573,7 +1573,7 @@ async function openAqua() {
   if (busy || walking) return; SFX.click(); clearMsg(); document.body.classList.add('aqon');
   if (!aqua) aqua = createAqua({
     renderer, save, persist, FISH, buildFish, shrinkFish, thumb, SFX, CK, keepCanvas, exposure: EXPOSURE, tick: updateFish, leave: closeAqua,
-    photo: (k, s) => tex(k, s), cardVars: f => cvars(rc(f.r)),
+    cardVars: f => cvars(rc(f.r)),
     ready: async (m, cam, sc) => { await renderer.compileAsync(m, cam, sc); await sendTex(m); },
   });
   await aqua.open();

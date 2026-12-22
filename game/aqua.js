@@ -1,6 +1,7 @@
 // AQUA：釣った王魚をかざる小さな部屋。壁の水槽3つと、床に置ける水槽（3種類）
 // 部屋の光は、水槽の明かり・天井の間接照明をシェーダーで計算して壁や床になじませる（影を焼きこんだような見え方になる）
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { addWaterLight, waterLook } from './scales.js';
 
@@ -14,16 +15,16 @@ const breathe = () => new Promise(r => setTimeout(r));
 
 // 床に置ける水槽。w,h,d：水槽の大きさ、stand：台の高さ、cap：入れられる数、k：魚の大きさ
 export const TANKS = {
-  cube: { name: 'キューブ', note: '木の台つき・2匹', w: .62, h: .5, d: .5, stand: .82, cap: 2, k: .5 },
-  wide: { name: 'ワイド', note: '黒い台つき・3匹', w: 1.2, h: .5, d: .44, stand: .72, cap: 3, k: .56 },
-  tower: { name: 'タワー', note: '縦に長い・2匹', w: .52, h: 1.4, d: .52, stand: .3, cap: 2, k: .5 },
+  cube: { name: 'キューブ', note: '木の台つき・2匹', w: .62, h: .5, d: .5, stand: .82, cap: 2, k: .66 },
+  wide: { name: 'ワイド', note: '黒い台つき・3匹', w: 1.2, h: .5, d: .44, stand: .72, cap: 3, k: .74 },
+  tower: { name: 'タワー', note: '縦に長い・2匹', w: .52, h: 1.4, d: .52, stand: .3, cap: 2, k: .68 },
 };
 const MAX_PUT = 3;
 // 壁の水槽。at：開口の中心、ry：向き
 const WALLS = [
   { name: '壁の大水槽', w: 3.3, h: 1.3, d: .95, at: V3(0, 1.42, -Z), ry: 0, cap: 6, k: 1.2 },
-  { name: '左の水槽（奥）', w: .92, h: 1.42, d: .62, at: V3(-X, 1.4, -1.12), ry: Math.PI / 2, cap: 2, k: .78 },
-  { name: '左の水槽（手前）', w: .92, h: 1.42, d: .62, at: V3(-X, 1.4, .42), ry: Math.PI / 2, cap: 2, k: .78 },
+  { name: '左の水槽（奥）', w: .92, h: 1.42, d: .62, at: V3(-X, 1.4, -1.12), ry: Math.PI / 2, cap: 2, k: .96 },
+  { name: '左の水槽（手前）', w: .92, h: 1.42, d: .62, at: V3(-X, 1.4, .42), ry: Math.PI / 2, cap: 2, k: .96 },
 ];
 
 // ---------------- 質感の画像（その場で描く） ----------------
@@ -178,17 +179,14 @@ ${frag}`,
 });
 const OUT = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
 let M = null;   // 材質は使い回す
-function mats(photo) {
+function mats() {
   if (M) return M;
-  const sand = cloud(512, 3, 64), big = cloud(512, 3, 4);
-  const sandC = paint(512, (i, j, k) => { const v = .62 + .5 * (sand[k] - .5) + .25 * (big[k] - .5) + (rand() - .5) * .3; return [235 * v, 214 * v, 176 * v]; });
+  const sand = cloud(512, 3, 64);
   const cem = cloud(512, 6, 4), cemF = cloud(512, 3, 48);
   const cement = paint(512, (i, j, k) => { const v = 205 + 34 * (cem[k] - .5) + 22 * (cemF[k] - .5) + (rand() - .5) * 5; return [v, v, v * .985]; });
   const cemH = paint(512, (i, j, k) => { const v = 128 + 90 * (cem[k] - .5) + 80 * (cemF[k] - .5) + (rand() - .5) * 14; return [v, v, v]; });
   const [fc, fn] = floorTex(), wal = walnutTex();
   const std = o => new THREE.MeshStandardMaterial(o);
-  const rock = std({ map: photo('rock_d', true), normalMap: photo('rock_n', false), roughness: .95, color: 0xb9c2c4 });
-  const wood = std({ map: photo('bark_d', true), normalMap: photo('bark_n', false), roughness: .95, color: 0xc49a72 });
   M = {
     floor: lit(std({ map: texOf(fc, true, W / 1.15, D / 1.15), normalMap: texOf(fn, false, W / 1.15, D / 1.15), normalScale: new THREE.Vector2(.55, .55), roughness: .42, envMapIntensity: .25 }), true),
     wall: lit(std({ map: texOf(cement, true, .5, .5), normalMap: texOf(normalOf(cemH, 2.2), false, .5, .5), normalScale: new THREE.Vector2(.5, .5), color: 0x6d757b, roughness: .86, envMapIntensity: .3 })),
@@ -199,15 +197,13 @@ function mats(photo) {
     leather: lit(std({ color: 0x7a4526, roughness: .46, envMapIntensity: .7, normalMap: texOf(normalOf(paint(256, (i, j) => { const v = 128 + 90 * (sand[(j * 2) * 512 + i * 2] - .5); return [v, v, v]; }), 1.6), false, 3, 1) })),
     pot: lit(std({ color: 0x23282c, roughness: .6, envMapIntensity: .6 })),
     leaf: lit(std({ vertexColors: true, roughness: .55, side: THREE.DoubleSide, envMapIntensity: .5 })),
-    sand: std({ map: texOf(sandC, true), normalMap: texOf(normalOf(sandC, 1.2), false), roughness: 1, envMapIntensity: .4 }),
-    rock, wood,
-    plant: std({ vertexColors: true, roughness: .6, side: THREE.DoubleSide, envMapIntensity: .5 }),
+    sand: std({ roughness: 1, envMapIntensity: .3 }),
     led: new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.1, 1.15) }),
     lamp: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 3.1, 3.4) }),
     neon: new THREE.MeshBasicMaterial({ map: texOf(neonTex(), true), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: new THREE.Color(1.35, 1.6, 1.8) }),
     shadow: new THREE.MeshBasicMaterial({ map: softTex(), color: 0, transparent: true, depthWrite: false }),
     // 水槽の奥の板：上ほど明るい青
-    back: shader(`void main(){float h=vUv.y;vec3 c=mix(vec3(.004,.05,.10),vec3(.02,.30,.44),h);c=mix(c,vec3(.16,.72,.86),pow(h,3.5));
+    back: shader(`void main(){float h=vUv.y;vec3 c=mix(vec3(.006,.045,.10),vec3(.012,.19,.33),h);c=mix(c,vec3(.10,.55,.72),pow(h,4.5));
       vec2 e=vUv-vec2(.5,.75);c*=1.12-.7*dot(e,e);c+=vec3(.1,.35,.4)*net(vP.xy*4.+vP.z*4.)*.35*h;gl_FragColor=vec4(c,1.);${OUT}}`, { transparent: false, depthWrite: true }),
     // 水面
     top: shader(`void main(){float n=net((vP.xz)*7.);vec3 c=vec3(.25,.75,.86)+vec3(.9,1.,1.)*n*1.6;gl_FragColor=vec4(c,.72);${OUT}}`, { side: THREE.DoubleSide }),
@@ -228,42 +224,26 @@ function mats(photo) {
       fragmentShader: 'varying float vA;void main(){vec2 p=gl_PointCoord*2.-1.;float r=length(p);if(r>1.)discard;float e=smoothstep(.55,.95,r)*smoothstep(1.,.92,r);float h=smoothstep(.35,.0,length(p-vec2(-.35,-.35)));gl_FragColor=vec4(vec3(.7,.95,1.)*(e*.6+h*.9+.06)*vA,1.);}',
     }),
   };
-  // 水草はゆらゆらさせる
-  M.plant.onBeforeCompile = sh => {
-    sh.uniforms.uT = uT;
-    sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      { float s = instanceMatrix[3].x*3.+instanceMatrix[3].z*5.; float b = position.y*position.y;
-      transformed.x += sin(uT*1.1+s+position.y*2.5)*.22*b; transformed.z += cos(uT*.9+s*1.3+position.y*2.)*.16*b; }`);
-  };
-  M.plant.customProgramCacheKey = () => 'aqplant';
   return M;
 }
-// 形から写真の貼り位置を決める（面の向きごとに3方向から）
-function boxUV(g, k) {
-  g = g.index ? g.toNonIndexed() : g; const p = g.attributes.position, uv = new Float32Array(p.count * 2), a = V3(), b = V3(), c = V3();
-  for (let i = 0; i < p.count; i += 3) {
-    a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1).sub(a); c.fromBufferAttribute(p, i + 2).sub(a); b.cross(c);
-    const x = Math.abs(b.x), y = Math.abs(b.y), z = Math.abs(b.z);
-    for (let j = i; j < i + 3; j++) { const X = p.getX(j), Y = p.getY(j), Zz = p.getZ(j); uv.set(y >= x && y >= z ? [X * k, Zz * k] : x >= z ? [Zz * k, Y * k] : [X * k, Y * k], j * 2); }
-  }
-  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g;
-}
-function rockGeo(r, sy) {
-  const g = new THREE.IcosahedronGeometry(1, 5), p = g.attributes.position, v = V3(), a = rr(0, 9), b = rr(0, 9);
-  const cuts = Array.from({ length: 9 }, () => [V3(rr(-1, 1), rr(-.6, 1), rr(-1, 1)).normalize(), rr(.62, .9)]);
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i);
-    for (const [n, d] of cuts) { const o = v.dot(n) - d; if (o > 0) v.addScaledVector(n, -o * .92); }          // 平らに欠けた面
-    const n = Math.sin(v.x * 5 + a) * Math.sin(v.y * 6 + b) * Math.sin(v.z * 5 + a + b) * .06 + Math.sin(v.x * 13 + b) * Math.sin(v.y * 15 + a) * Math.sin(v.z * 14) * .025;
-    v.multiplyScalar((1 + n) * r); p.setXYZ(i, v.x, v.y * sy, v.z);
-  }
-  const sm = g; sm.computeVertexNormals(); return boxUV(sm, 2.2);
-}
-function branchGeo(pts, r0, r1) {   // 先が細くなる流木
-  const cv = new THREE.CatmullRomCurve3(pts), n = 26, g = new THREE.TubeGeometry(cv, n, 1, 9, false), p = g.attributes.position, c = V3(), v = V3();
-  for (let i = 0; i <= n; i++) { cv.getPointAt(i / n, c); const r = lerp(r0, r1, (i / n) ** .8) * (1 + .16 * Math.sin(i * 1.9 + r0 * 99)); for (let j = 0; j <= 9; j++) { const k = i * 10 + j; v.fromBufferAttribute(p, k).sub(c).multiplyScalar(r * (1 + .18 * Math.sin(j * 2.1 + i * .7))).add(c); p.setXYZ(k, v.x, v.y, v.z); } }
-  g.computeVertexNormals(); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i) * .5, uv.getX(i) * 1.6);
-  return g;
+// フィッシュキットの「オブジェクト」（石・流木・水草・砂。CC0）。blender/aqua_objects.py で軽くしたもの
+let KIT = null;
+async function loadKit() {
+  if (KIT) return;
+  let g; for (let k = 0; !g; k++) try { const q = await fetch('assets/aqua.glb', k ? { cache: 'reload' } : {}); if (!q.ok) throw 0; g = await new GLTFLoader().parseAsync(await q.arrayBuffer(), ''); } catch (e) { await new Promise(o => setTimeout(o, Math.min(5000, 400 * (k + 1)))); }
+  const K = {};
+  g.scene.updateMatrixWorld(true);
+  g.scene.traverse(o => {
+    if (!o.isMesh) return; const n = o.name.split('__')[0], m = o.material; (K[n] = K[n] || []).push(o); m.envMapIntensity = .5; m.vertexColors = !!o.geometry.attributes.color;
+    if (/anubias|fern|crypt|hair/.test(n)) {   // 水草は、先のほうだけ小さくゆらす
+      m.side = THREE.DoubleSide; m.transparent = false; m.depthWrite = true; if (m.map) m.alphaTest = .5;
+      m.onBeforeCompile = sh => { sh.uniforms.uT = L.uT; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        { float s = modelMatrix[3].x*5.+modelMatrix[3].z*7.+position.x*9.; float b = max(position.y,0.)*max(position.y,0.)*.75; transformed.x += sin(uT*1.1+s)*b; transformed.z += cos(uT*.9+s*1.3)*b*.7; }`); };
+      m.customProgramCacheKey = () => 'aqkit';
+    }
+  });
+  const S = K.river_sand[0].material; for (const k of ['map', 'normalMap']) { const t = S[k]; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; M.sand[k] = t; } M.sand.color.setRGB(.84, .85, .83);
+  KIT = K;
 }
 function bladeGeo(w, bend, seg = 5) {   // 高さ1の葉
   const g = new THREE.PlaneGeometry(1, 1, 2, seg), p = g.attributes.position;
@@ -281,32 +261,33 @@ function shade(g) {   // 葉の根元を暗く
   const p = g.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const v = .35 + .75 * p.getY(i); c.set([v, v, v], i * 3); }
   g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g;
 }
+// [もの, 横（-.5〜.5）, 奥行き（-.5〜.5）, 大きさ, 向き, 高さ]
+const LAYOUT = {
+  big: [
+    ['k2', -.23, -.2, 1.15, .5], ['k3', -.125, -.1, .72, 2.2], ['k5', -.305, .0, .8, 1.1],
+    ['fern', -.165, -.27, 1.5, .4], ['fern', -.33, -.24, 1.2, 3], ['anubias', -.185, .04, 1.6, 2.4], ['crypt', -.36, -.13, 1.2, 1.2], ['anubias', -.075, -.07, 1.1, 4],
+    ['hair', -.25, .07, 1.1, .3], ['hair', -.225, .1, .9, 1.1], ['hair', -.275, .13, .8, 2.3], ['hair', -.1, .04, .8, 1.4], ['hair', -.125, .06, .65, 2.2], ['hair', -.345, .07, .7, 4],
+    ['k5', .27, -.14, .85, 3.4], ['k5', .335, -.05, .45, 1], ['w1', .23, -.24, 1.25, .25], ['anubias', .225, -.04, 1.4, .8], ['fern', .33, -.22, 1.1, 5],
+    ['hair', .275, .03, .9, 5], ['hair', .3, .05, .75, 5.8], ['hair', .25, .05, .6, 1],
+  ],
+  left1: [['k3', -.17, -.15, .74, .6], ['k5', .12, -.06, .5, 2.6], ['fern', .0, -.26, 1.15, 1.8], ['anubias', -.04, .06, 1.15, .5], ['hair', .14, .11, .7, 1], ['hair', .2, .07, .55, 1.8], ['hair', -.22, .17, .7, 3], ['hair', -.14, .2, .5, 3.7]],
+  left2: [['w1', .02, -.2, 1.05, .2], ['k5', .2, -.07, .62, 1.2], ['crypt', -.2, -.2, .95, .4], ['anubias', .04, .06, 1.15, 2], ['hair', .22, .13, .7, 2], ['hair', .14, .15, .5, 2.8], ['hair', -.17, .06, .6, 5]],
+  cube: [['k5', -.14, -.1, .72, .7], ['k5', .17, -.02, .3, 2.6], ['anubias', .07, .08, .9, 2.2], ['fern', .02, -.26, .7, 1], ['hair', -.17, .17, .6, .4], ['hair', -.09, .2, .42, 1.2]],
+  wide: [['k3', -.2, -.05, .62, 1.9], ['k5', -.05, .02, .44, .4], ['fern', -.29, -.2, .85, 2], ['anubias', -.1, .2, .95, 1], ['hair', -.04, .24, .6, 2], ['hair', -.2, .28, .6, .5], ['hair', -.24, .24, .45, 1.3], ['k5', .3, -.1, .36, 4], ['anubias', .25, .02, .7, 3]],
+  tower: [['k5', -.12, -.1, .8, 2.2], ['k5', .17, -.04, .34, 1], ['anubias', .1, .1, .95, .3], ['fern', .06, -.22, .8, 2.6], ['hair', -.14, .18, .6, 1], ['hair', -.05, .22, .42, 1.8]],
+};
 // 水槽の中身。原点は水の底の中心、+Z が手前。open：四方がガラス（床に置く水槽）
 function interior(w, h, d, open, style) {
   const G = new THREE.Group(), add = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); G.add(o); return o; };
-  const sandY = (x, z) => .05 + .05 * (.5 - z / d) + .018 * Math.sin(x * 7 + style) * Math.cos(z * 9) + (open ? 0 : .03 * Math.sin(x * 2.1 + style * 2));
+  const sandY = (x, z) => .045 + (open ? .03 : .07) * (.5 - z / d) + .006 * Math.sin(x * 7 + style) * Math.cos(z * 9) + (open ? 0 : .016 * Math.sin(x * 2.1 + style * 2));
   { // 砂
     const g = new THREE.BoxGeometry(w, 1, d, Math.round(w * 22), 1, Math.round(d * 22)), p = g.attributes.position, uv = g.attributes.uv;
-    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), t = p.getY(i) > 0; p.setY(i, t ? sandY(x, z) : 0); uv.setXY(i, x * 2.4, (z + (t ? 0 : .1)) * 2.4); }
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), t = p.getY(i) > 0; p.setY(i, t ? sandY(x, z) : 0); uv.setXY(i, x * 3.1, (z + (t ? 0 : .1)) * 3.1); }
     g.computeVertexNormals(); add(g, M.sand);
   }
-  const S = Math.min(w, h * 1.6, 1.5), hero = style % 2 ? .24 : -.26;
-  // 岩組み：大きい石を主役に、まわりへ小さく
-  const rocks = open ? 4 : w > 2 ? 11 : 4;
-  for (let i = 0; i < rocks; i++) {
-    const m = i === 0 ? 1 : rr(.28, .62), r = S * .15 * m, x = i === 0 ? hero * w : clamp(hero * w * (i % 3 ? 1 : -1.1) + rr(-.3, .3) * w, -w / 2 + r, w / 2 - r), z = clamp(rr(-.28, .12) * d, -d / 2 + r, d / 2 - r);
-    const o = add(rockGeo(r, rr(.75, 1.25)), M.rock, x, sandY(x, z) + r * .25, z); o.rotation.y = rr(0, 6);
-  }
-  // 流木
-  const wd = (x, s, n) => { for (let i = 0; i < n; i++) { const l = s * rr(.7, 1.1), a0 = rr(-.9, .9) + (i - n / 2) * .55, a = clamp(a0, (-w / 2 + .05 - x) / (l * 1.1), (w / 2 - .05 - x) / (l * 1.1)); add(branchGeo([V3(0, -.02, 0), V3(a * l * .25, l * .3, rr(-.05, .05)), V3(a * l * .7, l * .55, rr(-.08, .08) * d), V3(a * l * 1.05, l * rr(.72, .95), rr(-.12, .12) * d)], s * .06, s * .008), M.wood, x, sandY(x, 0), -.08 * d); } };
-  if (w > 2) { wd(-hero * w * .9, .78, 4); wd(hero * w * 1.25, .5, 3); } else wd(-hero * w * .6, Math.min(h * .75, w * .95), 3);
-  // 水草：奥に背の高い草、手前にじゅうたん、ところどころ赤い草
-  const tall = shade(bladeGeo(.034, .2, 7)), low = shade(bladeGeo(.13, .4, 3)), wideL = shade(bladeGeo(.13, .42, 5));
-  const near = (c, sp) => clamp(c + (rand() + rand() - 1) * sp, -.47, .47) * w;
-  const area = w * d, clumps = w > 2 ? [-.44, -.12, .1, .43] : open ? [-.29, .29] : [-.4, .4], tallK = h > 1 && open ? .62 : 1;
-  G.add(grass(Math.round(open ? 70 : 110 + w * 70), tall, i => { const x = near(clumps[i % clumps.length], .13), z = -d * (open ? rr(.08, .34) : rr(.22, .45)); return [x, sandY(x, z) - .01, z, h * tallK * rr(.38, .82), ['#2f7d34', '#3f9440', '#5aa53f', '#7fb04a'][i % 4]]; }, M.plant, open && [w, d]));
-  G.add(grass(Math.round(620 * area / .5), low, i => { const x = near(clumps[i % clumps.length] * .9, .3), z = d * rr(-.2, .44); return [x, sandY(x, z) - .004, z, rr(.028, .062), i % 3 ? '#2f7a2c' : '#4b9636']; }, M.plant, open && [w, d]));
-  G.add(grass(Math.round(w > 2 ? 230 : 60), wideL, i => { const x = near(w > 2 ? [.3, -.3, .02][i % 3] : hero * -.9, .085), z = -d * rr(.02, .26); return [x, sandY(x, z), z, h * rr(.12, .3), ['#8e2230', '#a83232', '#c25a3a', '#6f9a3c'][i % 4]]; }, M.plant, open && [w, d]));
+  // 石や草は低く少なめに、三分の一の位置へまとめる。上と中央はあけて、魚の泳ぐ場所にする
+  const small = [], put = (n, x, z, s, ry = 0, up = 0) => { for (const k of KIT[n]) { const o = add(k.geometry, k.material, x * w, sandY(x * w, z * d) + up, z * d); o.scale.setScalar(s); o.rotation.y = ry; if (/hair|fern|crypt|anubias/.test(n)) small.push(o); } };
+  for (const a of LAYOUT[open ? (h > 1 ? 'tower' : w > 1 ? 'wide' : 'cube') : ['big', 'left1', 'left2'][style]]) put(...a);
   // 水面・光・泡
   const top = add(new THREE.PlaneGeometry(w, d), M.top, 0, h - .03, 0); top.rotation.x = -Math.PI / 2; top.renderOrder = 1;
   if (!open) {
@@ -326,6 +307,7 @@ function interior(w, h, d, open, style) {
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) bar(e, h, e, sx * w / 2, h / 2, sz * d / 2);
     for (const s of [-1, 1]) for (const y of [0, h]) { bar(w, e, e, 0, y, s * d / 2); bar(e, e, d, s * w / 2, y, 0); }
   } else add(new THREE.PlaneGeometry(w, h), M.glass, 0, h / 2, d / 2 - .002).renderOrder = 9;
+  G.userData.small = small;   // 床の映りこみでは省く小さな草
   return { G, sandY };
 }
 
@@ -339,7 +321,7 @@ const HTML = `
 
 // ctx：main.js から借りるもの（描画装置、保存、魚、音など）
 export function createAqua(ctx) {
-  const { renderer, save, persist, FISH, buildFish, shrinkFish, dropFish, photo, keepCanvas, thumb, SFX, cardVars, CK } = ctx;
+  const { renderer, save, persist, FISH, buildFish, shrinkFish, keepCanvas, thumb, SFX, cardVars, CK } = ctx;
   const el = document.getElementById('aq'); el.innerHTML = HTML;
   const $ = id => document.getElementById(id);
   const byKey = Object.fromEntries(FISH.map(f => [f.key, f]));
@@ -380,7 +362,7 @@ export function createAqua(ctx) {
   async function build() {
     seed = 7;
     if (document.fonts && document.fonts.load) await Promise.race([document.fonts.load('300 40px "M PLUS Rounded 1c"').catch(() => { }), new Promise(r => setTimeout(r, 1500))]);
-    mats(photo); env(); await breathe();
+    mats(); await loadKit(); env(); await breathe();
     // 床・天井・壁
     floorM = mesh(new THREE.PlaneGeometry(W, D), M.floor, 0, 0, 0); floorM.rotation.x = -Math.PI / 2;
     mesh(new THREE.PlaneGeometry(W, D), M.ceil, 0, H, 0).rotation.x = Math.PI / 2;
@@ -482,13 +464,18 @@ export function createAqua(ctx) {
     const f = { key, g, m, l, low: LOW.has(key), yaw: rand() * 6.3, sp: rr(.75, 1.25), p: V3(), to: V3(), wait: 0, show: 0 };
     await ctx.ready(m, cam, wet);
     if (!on || !tanks.includes(t)) { m.userData.actor.seen = true; return; }
-    f.p.set(rr(-.3, .3) * t.w, 0, rr(-.2, .2) * t.d); aim(t, f); f.p.y = f.to.y; aim(t, f);
+    aim(t, f); f.p.copy(f.to); aim(t, f);
     t.fish.push(f); t.G.add(g);
   }
   function offFish(f) { f.g.removeFromParent(); f.m.userData.actor.seen = true; wet.updateMatrixWorld(); }
   function aim(t, f) {
     const lo = .12 + f.l * .22, hi = t.h - .1 - f.l * .42;
-    f.to.set(rr(-.5, .5) * Math.max(0, t.w - f.l * .7), f.low ? lo : lerp(lo, Math.max(lo, hi), rand()), rr(-.42, .42) * Math.max(0, t.d - f.l * .5)); f.wait = rr(5, 11);
+    let bd = -1; const q = V3();   // ほかの魚が向かう所から、なるべく離れた場所をえらぶ
+    for (let i = 0; i < 6; i++) {
+      q.set(rr(-.5, .5) * Math.max(0, t.w - f.l * .7), f.low ? lo : lerp(lo, Math.max(lo, hi), rand()), rr(-.42, .42) * Math.max(0, t.d - f.l * .5));
+      const dd = Math.min(9, ...t.fish.filter(o => o !== f).map(o => Math.min(q.distanceTo(o.to), q.distanceTo(o.p)))); if (dd > bd) { bd = dd; f.to.copy(q); }
+    }
+    f.wait = rr(5, 11);
   }
   function swim(t, f, dt) {
     f.show = Math.min(1, f.show + dt * 1.6); f.g.scale.setScalar(f.l * (1 - (1 - f.show) ** 3));
@@ -592,7 +579,7 @@ export function createAqua(ctx) {
     const n = t.nrm.clone(); let best = n, bd = -1;   // 置いた水槽は、いちばん離れて見られる向きから
     for (const s of t.put ? [n, n.clone().negate()] : [n]) { const q = inRoom(t.at.clone().addScaledVector(s, dist)), l = q.distanceTo(t.at); if (l > bd + .05) { bd = l; best = s; } }
     to.p.copy(inRoom(t.at.clone().addScaledVector(best, dist))); to.p.y = clamp(t.at.y + .04, .8, 1.7);
-    to.yaw = nearest(Math.atan2(best.x, best.z)); to.pitch = Math.atan2(t.at.y - to.p.y - .04, dist);
+    to.yaw = nearest(Math.atan2(to.p.x - t.at.x, to.p.z - t.at.z)); to.pitch = Math.atan2(t.at.y - to.p.y - .04, dist);
   }
   const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), plane = new THREE.Plane(V3(0, 1, 0), 0), hitP = V3();
   const cast = e => { ptr.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); cam.updateMatrixWorld(true); ray.setFromCamera(ptr, cam); };
@@ -631,10 +618,10 @@ export function createAqua(ctx) {
     if (n++ % 2 === 0) {   // 床の映りこみ（魚は省いて、2コマに1回）
       cam2.fov = cam.fov; cam2.aspect = cam.aspect; cam2.updateProjectionMatrix(); cam2.position.set(cam.position.x, -cam.position.y, cam.position.z); cam2.rotation.set(-eye.pitch, eye.yaw, 0); cam2.updateMatrixWorld(true);
       L.uRM.value.copy(bias).multiply(cam2.projectionMatrix).multiply(fm.copy(cam2.matrixWorld).invert());
-      floorM.visible = false; for (const t of tanks) { t.G.visible = true; t.fish.forEach(f => { f.g.visible = false; }); }
+      floorM.visible = false; for (const t of tanks) { t.G.visible = true; t.G.userData.small.forEach(o => { o.visible = false; }); t.fish.forEach(f => { f.g.visible = false; }); }
       L.tR.value = null; renderer.setRenderTarget(mir); draw(cam2); renderer.setRenderTarget(null); L.tR.value = mir.texture; floorM.visible = true;
     }
-    for (const t of tanks) { t.G.visible = t.see; t.fish.forEach(f => { f.g.visible = true; }); }
+    for (const t of tanks) { t.G.visible = t.see; t.G.userData.small.forEach(o => { o.visible = true; }); t.fish.forEach(f => { f.g.visible = true; }); }
     draw(cam); waterLook.value.y = 0; renderer.toneMappingExposure = ctx.exposure;
     // 重い端末では、細かさを少し下げる
     if (raw < .25 && document.visibilityState === 'visible') { pT += raw; if (++pN && pT > 2) { if (pT / pN > 1 / 38 && pr > .9 && !busyLine) { pr = Math.max(.9, pr - .2); renderer.setPixelRatio(pr); } pT = pN = 0; } }

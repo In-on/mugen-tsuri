@@ -13,6 +13,7 @@ https://in-on.github.io/mugen-tsuri/ をスマホのブラウザで開くと遊�
 - `game/` … ソース（Three.js）。`game/fishdata.js` が魚の名前（いまのレア度は `game/fish.js` の `RANK_NOW`）
 - `blender/build_forest.py` … 森の湖（地形・湖底・滝・広葉樹・茂み・シダ・草花・岩・桟橋・釣りスポット・釣り竿）を作る Blender スクリプト（いま使っている釣り場）
 - `blender/build_scene.py` … 以前の幻想的な湖の釣り場（今は使っていない）
+- `blender/aqua_objects.py` … AQUA の水槽に入れる石・流木・水草・砂（なちゃっと水族館 [Objects Kit](https://cda-social.github.io/aquarium/models-gallery.html)、CC0）を軽くして `game/assets/aqua.glb` にまとめる
 - `blender/thumbs.py` … 図鑑用の魚サムネイルを Blender で描画
 - `build/fetch-fish.mjs` … 魚モデルを `game/fish/v2/` に取得
 - `game/assets/tex/`・`blender/assets/` … [Poly Haven](https://polyhaven.com) の写真の質感（CC0）。地面・草・苔岩・木の皮・桟橋の板の写真、葉（island_tree_02 の葉を切り抜いて並べた葉のかたまり）、岩の形（rock_moss_set_01 を軽くしたもの）
