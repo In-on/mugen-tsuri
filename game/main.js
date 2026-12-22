@@ -19,8 +19,8 @@ try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.c) save = s; }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { } };
 // 魚の番号が変わったら、前の番号の記録を読み替える（fish.js の migrateIds）
 if (save.v !== SAVE_V) { save.c = migrateIds(save.c, save.v); if (save.k) save.k = migrateIds(save.k, save.v); save.v = SAVE_V; persist(); }
-// 図鑑と王冠の一時的な全開放。見た目だけで、釣った記録（save）は変えない。false にすると元の図鑑に戻る
-const DEX_ALL = true;
+// 図鑑と王冠の一時的な全開放。見た目だけで、釣った記録（save）は変えない。true にすると全部開く
+const DEX_ALL = false;
 const hasFish = f => DEX_ALL || !!save.c[f.id], hasCrown = f => DEX_ALL || !!save.k?.[f.id];
 const found = () => FISH.filter(f => save.c[f.id]).length; // 図鑑に出ている魚だけ数える
 
