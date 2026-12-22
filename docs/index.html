@@ -6,7 +6,7 @@
 <title>無限釣り</title>
 <meta name="claude:search" content="一人称視点の3D釣りゲーム。ボタンを押すだけで魚が釣れ、ガチャのようなレアリティ演出（N・R・SR・UR）で181種類の魚を集めて図鑑を埋める。深い森に囲まれた透き通った秘境の湖、滝、木漏れ日、桟橋や岩場など4つの釣りスポット、フルートが奏でるゆったりしたオーケストラBGMつき。図鑑が30種に達すると10連釣りが解放される。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@300;500;800&display=swap" rel="stylesheet">
 <style>
 :root{--rc:#fff;--ink:#fff;color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -45,6 +45,30 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #start p{margin:0;font-size:16px;opacity:.85;max-width:32ch}
 #go{padding:16px 34px;border-radius:30px;background:#ffb21c;color:#3a1800;font-weight:800;font-size:19px;box-shadow:0 5px 0 #a35a06}
 #load{font-weight:800;opacity:.8}
+/* AQUA */
+#aqBtn{position:fixed;right:12px;top:calc(env(safe-area-inset-top) + 62px);padding:0 20px;background:linear-gradient(160deg,#5ff0ff,#1389d8 60%,#0b4fa0);border-color:#b8f7ff88;letter-spacing:.14em;text-shadow:0 1px 4px #003a66;box-shadow:0 0 18px #25c4ff66}
+body.aqon #hud,body.aqon #mv,body.aqon #ctl,body.aqon #aqBtn,body.aqon #edge{display:none}
+#aq{position:fixed;top:0;right:0;bottom:0;left:0;display:none;touch-action:none;background:radial-gradient(ellipse at 50% 46%,#0000 55%,#0007 115%)}
+#aq.on{display:block}
+.aqtop{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;pointer-events:none}
+.aqtop b{font-weight:500;font-size:20px;letter-spacing:.3em;text-shadow:0 0 12px #38d3ff,0 0 3px #0a6fb0}
+.aqtop span{flex:1;font-weight:800;font-size:14px;text-shadow:0 1px 6px #000}
+.aqtop button,.aqbar button{pointer-events:auto}
+#aqtip{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 84px);margin:0;padding:0 20px;text-align:center;font-weight:800;font-size:13px;text-shadow:0 1px 6px #000,0 0 2px #000;pointer-events:none}
+.aqbar{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 22px);display:flex;justify-content:center;gap:10px;pointer-events:none}
+.aqbar .btn{white-space:nowrap;padding:0 24px;background:linear-gradient(160deg,#7df3ff,#28a9e6);color:#032a44;box-shadow:0 6px 20px #0007}
+.aqbar .btn.sub{background:#0a1e2ce6;color:#fff;border:1px solid #ffffff38;padding:0 18px}
+.aqbar .btn:disabled{opacity:.45}
+#aqsheet{position:absolute;top:0;right:0;bottom:0;left:0;display:none;align-items:flex-end;justify-content:center;background:#0006}
+#aqsheet.on{display:flex}
+.aqcard{width:min(100%,900px);max-height:68%;display:flex;flex-direction:column;gap:10px;padding:14px 14px calc(env(safe-area-inset-bottom) + 10px);background:#081a28f5;border-radius:22px 22px 0 0;border-top:1px solid #ffffff2e}
+.aqhd{display:flex;align-items:center;gap:10px}.aqhd b{flex:1;font-size:16px}
+#aqin{display:flex;gap:8px;flex:none;overflow-x:auto;font-size:13px;opacity:.95}#aqin:empty{display:none}
+#aqin button{position:relative;flex:none;width:62px;height:46px;padding:2px;border-radius:10px;background:#ffffff14}#aqin img{width:100%;height:100%;object-fit:contain}
+#aqin i{position:absolute;top:-1px;right:4px;font-style:normal;font-weight:800;color:#ff9aa4}
+#aqgrid button:disabled{opacity:.4}.aqno{grid-column:1/-1;text-align:center;font-size:14px;line-height:1.7}
+#aqveil{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:radial-gradient(circle at 50% 45%,#0b3a55,#040c14 70%);transition:opacity .7s}
+#aqveil.off{opacity:0;pointer-events:none}#aqveil b{font-weight:500;font-size:44px;letter-spacing:.35em;margin-right:-.35em;text-shadow:0 0 24px #38d3ff}#aqveil i{font-style:normal;font-size:13px;opacity:.8}
 /* reveal */
 #rv{z-index:10;--rcd:#222;--rca:#fff4;overflow:hidden}
 body.rvon #c{z-index:9}   /* 釣った後の画面も同じ canvas に描く */
@@ -139,6 +163,7 @@ body.rvon #c{z-index:9}   /* 釣った後の画面も同じ canvas に描く */
   <button class="pill" id="snd" aria-label="音のオンオフ">音 ON</button>
 </header>
 <button class="pill" id="mv" aria-label="釣り場を移動" style="position:fixed;left:12px;top:calc(env(safe-area-inset-top) + 62px);transition:opacity .3s">📍 桟橋の先</button>
+<button class="pill" id="aqBtn">AQUA</button>
 <div id="msg"></div>
 <footer id="ctl" class="off">
   <button id="b10" class="lock"><span>10連釣り</span><small id="b10s">図鑑30種で解放</small></button>
@@ -167,6 +192,8 @@ body.rvon #c{z-index:9}   /* 釣った後の画面も同じ canvas に描く */
   <div class="tabs" id="tabs"></div>
   <div class="dgrid" id="dgrid"></div>
 </div>
+
+<div id="aq"></div>
 
 <div id="start" class="ov on">
   <h1>無限釣り</h1>

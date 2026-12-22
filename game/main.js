@@ -4,7 +4,8 @@ import { Water } from 'three/addons/objects/Water.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { fits } from './crown.js';
-import { FISH, RARITY, RANKS, SAVE_V, buildFish, migrateIds, rollFish, thumbURL, updateFish } from './fish.js';
+import { createAqua } from './aqua.js';
+import { FISH, RARITY, RANKS, SAVE_V, buildFish, migrateIds, rollFish, thumbURL, updateFish, shrinkFish, dropFish } from './fish.js';
 import { initAudio, SFX, setSound, soundOn, duckMusic } from './audio.js';
 
 const $ = id => document.getElementById(id);
@@ -856,7 +857,7 @@ function resize() {
   document.documentElement.style.setProperty('--vh', h / 100 + 'px');   // iPhone のツールバーを除いた本当の高さ
   renderer.setSize(w, h, false); camera.aspect = w / h;
   baseFov = camera.fov = w < h ? 72 : 58; camera.updateProjectionMatrix();
-  resizeRV();
+  resizeRV(); if (aqua) aqua.size();
 }
 addEventListener('resize', resize);
 
@@ -868,7 +869,7 @@ const waveH = (x, z, t) => .07 * Math.sin(t * 1.3 + x * .35) + .05 * Math.sin(t 
 let perfT = 0, perfN = 0, perfWarm = 0;
 function autoQuality(raw) {
   // 画面が見えていて、読み込みから少し経ってから。2秒の平均が 40fps を下回ったら解像度を下げる
-  if (document.visibilityState !== 'visible' || raw > .25 || document.body.classList.contains('rvon')) return;
+  if (document.visibilityState !== 'visible' || raw > .25 || document.body.classList.contains('rvon') || (aqua && aqua.on)) return;
   if ((perfWarm += raw) < 4) return;
   perfT += raw; perfN++;
   if (perfT < 2) return;
@@ -879,6 +880,7 @@ function loop() {
   const raw = clock.getDelta(); autoQuality(raw);
   const rdt = Math.min(raw, .05), dt = rdt * timeScale; T += dt;
   for (const tw of [...tweens]) { tw.t += tw.real ? rdt : dt; const k = Math.min(tw.t / tw.dur, 1); tw.fn(tw.ease(k), k); if (k >= 1) { tweens.delete(tw); tw.res(); } }
+  if (aqua && aqua.on) { if (aqua.ok) aqua.frame(rdt, raw); return; }   // AQUA の部屋にいる間は、釣り場は止めておく
   water.material.uniforms.time.value += dt * .55;
   yaw += (yawT - yaw) * .12; pitch += (pitchT - pitch) * .12;
   shake *= .9;
@@ -1510,14 +1512,18 @@ async function prepFish(f, motion, jump = true) {
   await breathe();
   if (jump) await compileAll(m);
   await renderer.compileAsync(m, rvC, rvS);
+  await sendTex(m);
+  await warmDraw(m);
+  return m;
+}
+// 画像を1枚ずつ送る
+async function sendTex(m) {
   const tx = new Set(), add = t => { if (t && t.isTexture && t.image) tx.add(t); };
   m.traverse(o => { for (const mt of [].concat(o.material || [])) {
     for (const k in mt) add(mt[k]);
     const u = renderer.properties.get(mt).uniforms; for (const k in u || {}) add(u[k].value);
   } });
   for (const t of tx) { await breathe(); renderer.initTexture(t); }
-  await warmDraw(m);
-  return m;
 }
 // 画面のすみの1点に一度描いて、形のデータも送っておく（すぐあとに画面全体を描くので見えない）
 const warmDraw = m => new Promise(res => warmQ.push(() => {
@@ -1554,12 +1560,30 @@ async function warmUp() {
 
 // ---------------- 描画が止められたとき ----------------
 // iPhone はメモリが足りなくなると描画をいったん止めて、画像を全部捨てることがある。戻ったら写真・まわりの光・影を作り直す
-$('c').addEventListener('webglcontextrestored', () => { skyEnv(); roomEnv(); aimSun(); photos.forEach(t => { if (t.image) fillPhoto(t); }); });
+$('c').addEventListener('webglcontextrestored', () => { skyEnv(); roomEnv(); aimSun(); if (aqua) aqua.restored(); photos.forEach(t => { if (t.image) fillPhoto(t); }); });
 // 絵を描いた canvas も一緒に消えることがあるので、中身を普通のメモリに写しておく
 function keepCanvas(root) {
   const keep = t => { if (t && t.isTexture && t.image instanceof HTMLCanvasElement) { const c = t.image; t.image = c.getContext('2d').getImageData(0, 0, c.width, c.height); } };
   root.traverse(o => { for (const m of [].concat(o.material || [])) { for (const k in m) keep(m[k]); for (const k in m.uniforms || {}) keep(m.uniforms[k].value); } });
 }
+
+// ---------------- AQUA（王魚をかざる部屋） ----------------
+let aqua = null;
+async function openAqua() {
+  if (busy || walking) return; SFX.click(); clearMsg(); document.body.classList.add('aqon');
+  if (!aqua) aqua = createAqua({
+    renderer, save, persist, FISH, buildFish, shrinkFish, thumb, SFX, CK, keepCanvas, exposure: EXPOSURE, tick: updateFish, leave: closeAqua,
+    photo: (k, s) => tex(k, s), cardVars: f => cvars(rc(f.r)),
+    ready: async (m, cam, sc) => { await renderer.compileAsync(m, cam, sc); await sendTex(m); },
+  });
+  await aqua.open();
+}
+function closeAqua() {
+  const ks = aqua.close(); document.body.classList.remove('aqon');
+  updateFish(0); ks.forEach(dropFish);   // 水槽用に縮めた魚は片づける
+  renderer.setPixelRatio(prK); resize(); cullPlants(); renderer.render(scene, camera);
+}
+$('aqBtn').onclick = openAqua;
 
 // ---------------- buttons ----------------
 $('b1').onclick = () => { SFX.click(); fishOnce(); };
@@ -1579,4 +1603,4 @@ renderer.setAnimationLoop(loop);
 loaded.then(() => { $('load').textContent = '釣り場を準備中… 99%'; return Promise.race([Promise.all(photos.map(t => t.ready)), sleepMs(20000)]); }).then(warmUp).then(() => keepCanvas(scene)).then(() => { $('load').style.display = 'none'; $('go').style.display = ''; })
   .catch(e => { $('load').textContent = '読み込みに失敗しました: ' + e.message; });
 // 確認用（?debug のときだけ中身を見られるようにする）
-if (/[?&]debug/.test(location.search)) window.__g = { THREE, scene, camera, rig, clock, step: n => { const g = clock.getDelta; clock.getDelta = () => .05; for (let i = 0; i < n; i++) loop(); clock.getDelta = g; }, renderer, beamMat, water, setSpot, walkTo, SPOTS, sunL, aimSun, FISH, buildFish, scaleLook, waterLook, fits, plants, prepFish, EXPOSURE, rvS, rvC, reveal, photos, bobbers, spray, ripple, setBend: v => { rodBendT = v; } };
+if (/[?&]debug/.test(location.search)) window.__g = { THREE, scene, camera, rig, clock, step: n => { const g = clock.getDelta; clock.getDelta = () => .05; for (let i = 0; i < n; i++) loop(); clock.getDelta = g; }, renderer, beamMat, water, setSpot, walkTo, SPOTS, sunL, aimSun, FISH, buildFish, scaleLook, waterLook, fits, plants, prepFish, EXPOSURE, rvS, rvC, reveal, photos, openAqua, get aqua() { return aqua; }, bobbers, spray, ripple, setBend: v => { rodBendT = v; } };

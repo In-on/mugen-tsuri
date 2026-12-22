@@ -15,7 +15,7 @@ function edgeH(a) {
 const at = (a, h, r = flare(h)) => new THREE.Vector3(Math.sin(a) * r, h, Math.cos(a) * r);
 
 function wall(off) {                                  // 山の並んだ壁（off: 厚みの分だけ内外にずらす）
-  const U = 192, V = 12, p = [], ix = [];
+  const U = 128, V = 8, p = [], ix = [];
   for (let j = 0; j <= V; j++) for (let i = 0; i <= U; i++) {
     const a = i / U * TAU, h = .2 + (edgeH(a) - .2) * j / V, q = at(a, h, flare(h) + off);
     p.push(q.x, q.y, q.z);
@@ -57,15 +57,15 @@ function parts() {
   const gem = (color, e) => new THREE.MeshPhysicalMaterial({ color, metalness: 0, roughness: .04, clearcoat: 1, clearcoatRoughness: .02, emissive: color, emissiveIntensity: e, envMapIntensity: 1.1, flatShading: true });
   const G = new THREE.Group(), add = (g, m, p, s = 1) => { const o = new THREE.Mesh(g, m); if (p) o.position.copy(p); if (s.isVector3) o.scale.copy(s); else o.scale.setScalar(s); G.add(o); return o; };
   add(wall(.03), gold); add(wall(-.03), inner);
-  add(new THREE.TubeGeometry(new Edge(), 256, .048, 8, true), trim);
+  add(new THREE.TubeGeometry(new Edge(), 144, .048, 6, true), trim);
   // 帯：上下に丸いふち、あいだは少しくぼむ
   const prof = [[.94, 0], [1.05, -.01], [1.1, .03], [1.1, .07], [1.06, .1], [1.055, .26], [1.09, .29], [1.09, .33], [1.05, .36], [.96, .35], [.94, 0]].map(q => new THREE.Vector2(...q));
-  add(new THREE.LatheGeometry(prof, 96), gold);
+  add(new THREE.LatheGeometry(prof, 64), gold);
   add(new THREE.CylinderGeometry(1, .97, .24, 64), inner, new THREE.Vector3(0, .15, 0));   // 底をふさぐ（背びれや頭が中に見えないように）
   add(new THREE.CircleGeometry(.98, 64).rotateX(Math.PI / 2), gold, new THREE.Vector3(0, .012, 0));   // 下から見える底は光らない金
-  const ball = new THREE.SphereGeometry(1, 20, 14), cut = new THREE.IcosahedronGeometry(1, 1), ring = new THREE.TorusGeometry(1, .2, 10, 28);
+  const ball = new THREE.SphereGeometry(1, 12, 9), cut = new THREE.IcosahedronGeometry(1, 1), ring = new THREE.TorusGeometry(1, .2, 6, 18);
   const red = gem(0xb00012, .12), blue = gem(0x0a2fd0, .12), clear = gem(0xf4fbff, .18);
-  const beads = new THREE.InstancedMesh(new THREE.SphereGeometry(.026, 8, 6), trim, 96), M = new THREE.Matrix4();
+  const beads = new THREE.InstancedMesh(new THREE.SphereGeometry(.026, 6, 4), trim, 96), M = new THREE.Matrix4();
   for (let i = 0; i < 48; i++) { const a = i / 48 * TAU; M.setPosition(at(a, .05, 1.105)); beads.setMatrixAt(i, M); M.setPosition(at(a, .31, 1.095)); beads.setMatrixAt(i + 48, M); }
   beads.frustumCulled = false; G.add(beads);
   const setGem = (a, h, r, w, t, m) => {              // 金の枠に入った宝石

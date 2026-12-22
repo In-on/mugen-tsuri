@@ -111,7 +111,7 @@ export const thumbURL = f => `thumbs/${f.key}.webp`;
 // 魚の表示は Fish Kit（なちゃっと水族館, CC0）でする。
 // 読み込み後にヒレのふち・口先・尾の付け根を整え、半透明のヒレを重ね、体とヒレを波のように動かす。
 const cache = new Map();
-const KEEP = 24; // 覚えておく魚の種類（多すぎると iPhone でメモリが足りなくなる）
+const KEEP = 10; // 覚えておく魚の種類（多すぎると iPhone でメモリが足りなくなる）
 async function loadOnce(f) {
   for (let i = 0; i < 3; i++) {
     await KIT.loadFish('fish/v2/', [f.key]);
@@ -128,11 +128,14 @@ export function loadFish(f) {
   trim();
   return p;
 }
+// 水槽用：画像を縮めておく。部屋を出たら dropFish で捨てて、次は元の細かさで読み直す
+export async function shrinkFish(f) { if (OTHER[f.key] || f === FISH[0]) return; await loadFish(f); await KIT.shrinkFish(f.key); }
+export function dropFish(key) { if (cache.has(key) && key !== FISH[0].key) { cache.delete(key); KIT.unloadFish(key); } }
 // 古い魚から捨てる（いま画面に出ている魚は残す）
 function trim() {
   if (cache.size <= KEEP) return;
   const used = new Set([...live].map(a => a.info.id));
-  for (const k of cache.keys()) {
+  for (const k of [...cache.keys()].slice(0, -3)) {   // 読んだばかりの魚は残す
     if (cache.size <= KEEP) break;
     if (used.has(k)) continue;
     cache.get(k).then(() => KIT.unloadFish(k), () => { });

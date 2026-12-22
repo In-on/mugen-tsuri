@@ -29687,6 +29687,20 @@ async function releaseCanvas(t) {
 		c.width = c.height = 0;
 	} catch {}
 }
+// 無限釣り: 水槽では小さく見えるので、魚の画像を縮めてメモリを節約する
+async function shrinkFish(id, max = 1024) {
+	const a = assets.get(id), t = a?.map, im = t?.image;
+	if (!im || im.width <= max || typeof createImageBitmap === "undefined") return;
+	try {
+		const b = await createImageBitmap(im, { resizeWidth: max, resizeHeight: Math.round(im.height * max / im.width), resizeQuality: "high", imageOrientation: "none", premultiplyAlpha: "none" });
+		const s = t.clone(); // 元の画像を使っている魚には影響しないように、別の画像として作る
+		s.source = new THREE.TextureSource(b);
+		s.flipY = false;
+		s.needsUpdate = true;
+		a.map = s;
+		t.dispose();
+	} catch {}
+}
 // 無限釣り: 読み込んだ魚を捨ててメモリを空ける
 function unloadFish(id) {
 	const a = assets.get(id);
@@ -33991,4 +34005,4 @@ var FishActor = class FishActor {
 function createFish(id, lengthCm) {
 	return new FishActor(id, lengthCm);
 }
-export { FISH, FishActor, MOTIONS, SOFT_FINS, createFish, fishStats, loadFish, refreshFish, unloadFish };
+export { FISH, FishActor, MOTIONS, SOFT_FINS, createFish, fishStats, loadFish, refreshFish, shrinkFish, unloadFish };
