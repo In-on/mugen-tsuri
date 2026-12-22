@@ -29501,6 +29501,8 @@ function photoFishFiles() {
 }
 var FIXED_SUFFIX = "_lo3";
 var OWN_FIXED_TEXTURE = new Set(["seabass"]);
+// 無限釣り: 魚の組み立ては重いので、途中で画面の描画に順番をゆずる（動きが止まって見えないように）
+const breathe = () => new Promise((r) => setTimeout(r));
 async function loadOne(loader, base, id, file, loSuffix = "_lo", key = id, needLo = false, fixed = false) {
 	try {
 		const hi0 = fixed ? null : first(await loader.loadAsync(urlOf(base, `${file}.glb`)));
@@ -29530,6 +29532,7 @@ async function loadOne(loader, base, id, file, loSuffix = "_lo", key = id, needL
 		}
 		const crafted = !!swim.crafted;
 		const map = shared ?? (crafted ? photo : fillFinBases(hi.geometry, photo, swim.length, bodyV + 4 / texHeight, TAIL_TAPER[tk] ?? 0, !!swim.tailJoin, !!swim.finSmooth));
+		await breathe();
 		const mouth = fixed || NO_MOUTH.has(tk) ? null : swim.mouth ?? MOUTHS[tk] ?? null;
 		for (const g of lo ? [hi.geometry, lo.geometry] : [hi.geometry]) {
 			if (!crafted) {
@@ -29546,12 +29549,14 @@ async function loadOne(loader, base, id, file, loSuffix = "_lo", key = id, needL
 			if (HORN_FRONT.has(tk.replace(/@v2$/, ""))) markFrontHorn(g);
 			addFlutterWeights(g, root);
 		}
+		await breathe();
 		if (fixed) tailOnlyFlutter(hi.geometry);
 		const gill = fixed ? null : swim.gill ?? GILLS[tk] ?? null;
 		if (gill && !crafted) {
 			addGillCover(hi.geometry, gill, swim.length);
 			if (lo) addGillCover(lo.geometry, gill, swim.length);
 		}
+		await breathe();
 		if (crafted) for (const g of lo ? [hi.geometry, lo.geometry] : [hi.geometry]) {
 			const j = g.getAttribute("_jaw");
 			if (j) g.setAttribute("jaw", j);
@@ -29574,6 +29579,7 @@ async function loadOne(loader, base, id, file, loSuffix = "_lo", key = id, needL
 			}
 			if (swim.mouthTipKeep && mouth.close === 0) for (const g of lo ? [hi.geometry, lo.geometry] : [hi.geometry]) roundUpperTip(g, mouth, swim.length);
 		}
+		await breathe();
 		if (!crafted) {
 			addJawWeights(hi.geometry, mouth);
 			if (lo) addJawWeights(lo.geometry, mouth);
@@ -29634,6 +29640,7 @@ async function loadOne(loader, base, id, file, loSuffix = "_lo", key = id, needL
 				1
 			]
 		};
+		await breathe();
 		const sub = FIN_SUBDIV[tk] ?? 0;
 		if (sub) for (const g of lo ? [hi.geometry, lo.geometry] : [hi.geometry]) subdivideFin(g, 1, sub);
 		if (!crafted) for (const g of lo ? [hi.geometry, lo.geometry] : [hi.geometry]) {
@@ -29643,6 +29650,7 @@ async function loadOne(loader, base, id, file, loSuffix = "_lo", key = id, needL
 			if (pb) hugPectBase(g, pb, swim.length);
 			addPectFlat(g);
 		}
+		await breathe();
 		const foldMax = FOLD_MAX[tk] ?? 1.1;
 		const glbUrl = urlOf(base, `${file}.glb`);
 		const bite = swim.rigid && !fixed ? await loadBiteFill(id, hi.geometry, (f) => glbUrl.slice(0, glbUrl.lastIndexOf("/") + 1) + f) : null;

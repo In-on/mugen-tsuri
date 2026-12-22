@@ -32,7 +32,7 @@ const PR_MAX = Math.min(devicePixelRatio, 1.4);
 let prK = PR_MAX;
 renderer.setPixelRatio(prK);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.28;
+const EXPOSURE = 1.28; renderer.toneMappingExposure = EXPOSURE;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
 const scene = new THREE.Scene();
 const FOGC = 0xcfe0e2;
@@ -110,6 +110,8 @@ water.material.fragmentShader = water.material.fragmentShader
 water.material.transparent = true;
 water.material.uniforms.size.value = 2.6;
 scene.add(water);
+// 水面に映る景色は2コマに1回だけ描き直す（ゆれているので見分けがつかない）
+{ const draw = water.onBeforeRender; let n = 0; water.onBeforeRender = function (...a) { if (n++ % 2 === 0) draw.apply(this, a); }; }
 
 // clouds
 function cloudTex() {
@@ -538,6 +540,7 @@ const loaded = new Promise((res, rej) => {
     buildRod(rod);
     scene.add(root);
     for (const nm of ['Terrain', 'Pier', 'SpotRock']) { const g = root.getObjectByName(nm); if (g) groundMeshes.push(g); }
+    root.updateMatrixWorld(true); root.traverse(o => { if (o.isInstancedMesh && o.visible) addPlants(o); });
     setSpot(0);
     res();
   };
@@ -865,7 +868,7 @@ const waveH = (x, z, t) => .07 * Math.sin(t * 1.3 + x * .35) + .05 * Math.sin(t 
 let perfT = 0, perfN = 0, perfWarm = 0;
 function autoQuality(raw) {
   // 画面が見えていて、読み込みから少し経ってから。2秒の平均が 40fps を下回ったら解像度を下げる
-  if (document.visibilityState !== 'visible' || raw > .25) return;
+  if (document.visibilityState !== 'visible' || raw > .25 || document.body.classList.contains('rvon')) return;
   if ((perfWarm += raw) < 4) return;
   perfT += raw; perfN++;
   if (perfT < 2) return;
@@ -936,8 +939,46 @@ function loop() {
   }
   twU.t.value = T;
   updateFish(dt);
-  renderer.render(scene, camera);
-  if ($('rv').classList.contains('on')) renderRV(dt);
+  const rv = rvOn();
+  if (!rv && ($('dx').classList.contains('on') || $('rs').classList.contains('on')) && !warmQ.length) return;   // 図鑑や10連の結果で隠れている間は描かない
+  if (warmQ.length) warmQ.shift()();
+  if (rv) renderRV(dt); else { cullPlants(); renderer.render(scene, camera); }
+}
+// 前もって描いておく順番待ち（1コマに1つずつ）
+const warmQ = [];
+// ---------------- 見えない草木を描かない ----------------
+// 草木は種類ごとに1つにまとめてあり、そのままだと後ろ側まで全部描いてしまう。向きが変わるたびに、見えるもの（水に映るものも）だけを選び直す
+const plants = [], cullF = new THREE.Frustum(), cullM = new THREE.Matrix4(), cullS = new THREE.Sphere(), camP = new THREE.Vector3(), camQ = new THREE.Quaternion();
+const cullAt = { p: new THREE.Vector3(1e9, 0, 0), q: new THREE.Quaternion(), fov: 0, asp: 0, full: false };
+function addPlants(im) {
+  const g = im.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
+  const n = im.count, m = new THREE.Matrix4(), ball = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) { im.getMatrixAt(i, m); cullS.copy(g.boundingSphere).applyMatrix4(m.premultiply(im.matrixWorld)); ball.set([...cullS.center.toArray(), cullS.radius], i * 4); }
+  im.frustumCulled = false;
+  plants.push({ im, n, ball, mats: im.instanceMatrix.array.slice(), cols: im.instanceColor && im.instanceColor.array.slice() });
+}
+function cullPlants() {
+  const full = renderer.shadowMap.needsUpdate;   // 影を描き直すコマだけは全部いる
+  camera.getWorldPosition(camP); camera.getWorldQuaternion(camQ);
+  if (full === cullAt.full && (full || (cullAt.p.distanceTo(camP) < .4 && cullAt.q.angleTo(camQ) < .05 && Math.abs(cullAt.fov - camera.fov) < 1.5 && cullAt.asp === camera.aspect))) return;
+  cullAt.p.copy(camP); cullAt.q.copy(camQ); cullAt.fov = camera.fov; cullAt.asp = camera.aspect; cullAt.full = full;
+  cullF.setFromProjectionMatrix(cullM.multiplyMatrices(camera.projectionMatrix, cullM.copy(camera.matrixWorld).invert()));
+  const c = cullS.center;
+  for (const { im, n, ball, mats, cols } of plants) {
+    const to = im.instanceMatrix.array; let k = 0;
+    for (let i = 0; i < n; i++) {
+      const j = i * 4;
+      if (!full) {
+        c.set(ball[j], ball[j + 1], ball[j + 2]); cullS.radius = ball[j + 3] + .6 + c.distanceTo(camP) * .07;   // 少し広めに残す（端で急に消えないように）
+        if (!cullF.intersectsSphere(cullS)) { c.y = -c.y; if (!cullF.intersectsSphere(cullS)) continue; }
+      }
+      if (k !== i || to[k * 16 + 12] !== mats[i * 16 + 12] || to[k * 16 + 14] !== mats[i * 16 + 14]) to.set(mats.subarray(i * 16, i * 16 + 16), k * 16);
+      if (cols) im.instanceColor.array.set(cols.subarray(i * 3, i * 3 + 3), k * 3);
+      k++;
+    }
+    im.count = k; im.visible = k > 0;
+    im.instanceMatrix.needsUpdate = true; if (cols) im.instanceColor.needsUpdate = true;
+  }
 }
 
 // ---------------- UI helpers ----------------
@@ -1103,6 +1144,7 @@ async function reelAndJump(b, f, first, many = false, fmP = prepFish(f, 'air')) 
   scene.remove(jumpFish); jumpFish = null;
   pillar.visible = false; edge('#fff', false);
   rodPivot.rotation.x = ROD.x;
+  return fm;
 }
 function record(f) {
   const isNew = !save.c[f.id];
@@ -1131,10 +1173,10 @@ async function fishOnce() {
   SFX.hit(); vib([100, 50, 100]); shake = 1;
   msg(first === 'UR' ? '超大物 HIT!!!' : RANKS.indexOf(first) >= 2 ? '大物 HIT!!' : 'HIT!', RANKS.indexOf(first) >= 1 ? rc(first) : '#fff', false, 1);
   await wait(.4);
-  await reelAndJump(b, f, first, false, fmP);
+  const fm = await reelAndJump(b, f, first, false, fmP);
   calmDown(); edge('#fff', false);
   const isNew = record(f);
-  await reveal(f, isNew, true);
+  await reveal(f, isNew, true, 0, fm);
   afterCatch(before);
   busy = false; showCtl(true);
 }
@@ -1187,21 +1229,25 @@ function afterCatch(before) {
 }
 
 // ---------------- reveal (3D fish card) ----------------
-const rvR = new THREE.WebGLRenderer({ canvas: $('fc'), alpha: true, antialias: true });
-rvR.setPixelRatio(Math.min(devicePixelRatio, 2));
-rvR.toneMapping = THREE.ACESFilmicToneMapping; rvR.toneMappingExposure = 1.05;
+// 釣り場と同じ描画装置（renderer）で描く。画像やシェーダーを2回用意しなくて済むので、表示の瞬間に引っかからない
+const RV_PR = Math.min(devicePixelRatio, 2);
 const rvS = new THREE.Scene();
-const roomEnv = () => { rvS.environment = new THREE.PMREMGenerator(rvR).fromScene(new RoomEnvironment(), .04).texture; };
+const roomEnv = () => { rvS.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture; };
 roomEnv();
 const rvL = new THREE.DirectionalLight(0xffffff, 2.2); rvL.position.set(2, 3, 4); rvS.add(rvL);
 const rvRim = new THREE.DirectionalLight(0xffffff, 3); rvRim.position.set(-3, 1, -3); rvS.add(rvRim);
 const rvC = new THREE.PerspectiveCamera(32, 1, .1, 50); rvC.position.set(0, .1, 2.6);
 let rvFish = null, rvT = 0;
 // 釣れた画面の背景：水面から差しこむ光の筋、魚の後ろのにじむ光、漂う粒（ぼけた粒と小さな粒）。色はレア度の色、UR は虹色にゆらぐ
-const bgR = new THREE.WebGLRenderer({ canvas: $('rvbg'), alpha: false, antialias: false });
-bgR.setPixelRatio(Math.min(devicePixelRatio, 2) * .5);
+// 半分の細かさで描いてから画面いっぱいに広げる（ぼけた光なので見た目は変わらず、軽い）
+const bgRT = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false });
 const bgU = { uRes: { value: new THREE.Vector2(1, 1) }, uT: { value: 0 }, uCol: { value: new THREE.Color() }, uLR: { value: 0 }, uIn: { value: 0 }, uC: { value: new THREE.Vector2(.5, .63) } };
-const bgS = new THREE.Scene(), bgC = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const bgS = new THREE.Scene(), bgC = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), blitS = new THREE.Scene();
+blitS.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+  uniforms: { t: { value: bgRT.texture } }, depthTest: false, depthWrite: false,
+  vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader: 'uniform sampler2D t;varying vec2 vUv;void main(){gl_FragColor=vec4(texture2D(t,vUv).rgb,1.);}',
+})));
 bgS.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
   uniforms: bgU, depthTest: false, depthWrite: false,
   vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}',
@@ -1249,11 +1295,14 @@ void main(){
   gl_FragColor=vec4(col,1.);
 }`
 })));
+const rvBox = new THREE.Vector4(), rvOn = () => $('rv').classList.contains('on');
 function resizeRV() {
-  const c = $('fc'); rvR.setSize(c.clientWidth || 1, c.clientHeight || 1, false); rvC.aspect = (c.clientWidth || 1) / (c.clientHeight || 1); rvC.updateProjectionMatrix();
-  const b = $('rvbg'); bgR.setSize(b.clientWidth || 1, b.clientHeight || 1, false); bgR.getDrawingBufferSize(bgU.uRes.value);
-  const fr = c.getBoundingClientRect(), rr = $('rv').getBoundingClientRect();   // 光の中心は魚の真ん中
-  bgU.uC.value.set(.5, 1 - (fr.top + fr.height / 2 - rr.top) / (rr.height || 1));
+  const rr = $('rv').getBoundingClientRect(); if (!rr.height) return;
+  const fr = $('fc').getBoundingClientRect();
+  rvC.aspect = fr.width / fr.height; rvC.updateProjectionMatrix();
+  rvBox.set(fr.left, innerHeight - fr.bottom, fr.width, fr.height);
+  bgRT.setSize(Math.round(innerWidth * RV_PR * .5), Math.round(innerHeight * RV_PR * .5)); bgU.uRes.value.set(bgRT.width, bgRT.height);
+  bgU.uC.value.set(.5, 1 - (fr.top + fr.height / 2 - rr.top) / rr.height);   // 光の中心は魚の真ん中
 }
 // 魚を指（マウス）でなぞって360度回す：横は何周でも、縦は上下から見えるまで
 const RV_TURN = .005;   // 指を動かした量に対する回る速さ
@@ -1272,10 +1321,19 @@ let rvYaw = 0, rvPitch = 0, rvVel = 0, rvDrag = null, rvMoved = false, rvTouched
   const up = () => { if (rvDrag && performance.now() - rvDrag.t > 80) rvVel = 0; rvDrag = null; };
   fc.addEventListener('pointerup', up); fc.addEventListener('pointercancel', up);
 }
+// 画面の fc の場所に、魚だけを重ねて描く
+function drawRV() {
+  renderer.autoClear = false; renderer.toneMappingExposure = 1.05; renderer.setViewport(rvBox);
+  renderer.clearDepth(); renderer.render(rvS, rvC);
+  renderer.setViewport(0, 0, innerWidth, innerHeight); renderer.toneMappingExposure = EXPOSURE; renderer.autoClear = true;
+}
+function openRV() { document.body.classList.add('rvon'); renderer.setPixelRatio(RV_PR); resizeRV(); }
+function closeRV() { document.body.classList.remove('rvon'); renderer.setPixelRatio(prK); renderer.render(scene, camera); }
 function renderRV(dt) {
   rvT += dt;
   bgU.uT.value = rvT + 20; bgU.uIn.value = Math.max(0, 1 - rvT / .9);
-  bgR.render(bgS, bgC);
+  renderer.setRenderTarget(bgRT); renderer.render(bgS, bgC); renderer.setRenderTarget(null);
+  renderer.render(blitS, bgC);
   if (rvFish) {
     const k = Math.min(rvT / .7, 1), s = eo(k);
     const fit = Math.min(1, rvC.aspect * .8) * 1.15;
@@ -1287,7 +1345,7 @@ function renderRV(dt) {
     rvFish.position.y = Math.sin(rvT * 1.3) * .04;
   }
   waterLook.value.x = rvT; waterLook.value.y = WATER_POWER;   // 釣った後の画面だけ、水中の光を当てる
-  rvR.render(rvS, rvC);
+  drawRV();
   waterLook.value.y = 0;
 }
 function sparkles(n, col) {
@@ -1301,28 +1359,35 @@ function sparkles(n, col) {
     rv.appendChild(s); setTimeout(() => s.remove(), 2200);
   }
 }
-function reveal(f, isNew, fanfare = true, count = 0) {
+// ready：もう準備のできている魚（跳ねた魚をそのまま見せる）。無ければここで用意する
+function reveal(f, isNew, fanfare = true, count = 0, ready3D = null) {
   return new Promise(res => {
     const rv = $('rv');
     rv.setAttribute('style', cvars(rc(f.r), 'rc'));
     rv.classList.toggle('top', f.r === 'UR');
     bgU.uCol.value.setRGB(...hx(rc(f.r)).map(v => v / 255)); bgU.uLR.value = f.r === 'UR' ? 1 : 0;
     rv.classList.add('on'); rv.classList.remove('rv-in'); void rv.offsetWidth; rv.classList.add('rv-in');
-    resizeRV();
     if (rvFish) rvS.remove(rvFish);
     const grp = rvFish = new THREE.Group(); rvS.add(grp); rvT = 0;
     grp.userData.big = ['jinbei', 'aoriika', 'kouika'].includes(f.key) ? 1.35 : 1;   // ジンベエザメとイカは釣った後の画面で大きめに見せる
     rvYaw = rvPitch = rvVel = 0; rvDrag = null; rvMoved = rvTouched = false;
-    buildFish(f).then(m => { grp.add(m); if (m.userData.big) grp.userData.big = m.userData.big; if (m.userData.tilt) grp.userData.tilt = m.userData.tilt; }).catch(() => { });   // イカ・エビは見せ方を変える
+    const put = m => {
+      if (rvFish !== grp) { m.userData.actor.seen = true; return; }   // もう閉じていたら片づける
+      m.rotation.set(0, 0, 0); m.position.set(0, 0, 0); m.userData.actor.setMotion('swim'); grp.add(m);
+      if (m.userData.big) grp.userData.big = m.userData.big; if (m.userData.tilt) grp.userData.tilt = m.userData.tilt;   // イカ・エビは見せ方を変える
+      rvT = Math.min(rvT, .05);
+    };
+    if (ready3D) put(ready3D); else prepFish(f, 'swim', false).then(put).catch(() => { });
+    openRV(); renderRV(0);
     rv.querySelector('.stars').innerHTML = Array.from({ length: RARITY[f.r].star }, (_, i) => `<i style="animation-delay:${.15 + i * .12}s">★</i>`).join('');
     rv.querySelector('.rk').textContent = f.r;
     rv.querySelector('.nm').textContent = f.name;
     rv.querySelector('.no').textContent = `No.${String(f.id).padStart(3, '0')}　${RARITY[f.r].name}` + (count ? `　釣った数 ${count}` : '');
     rv.querySelector('.cw').classList.toggle('on', !!f.crown);
     rv.querySelector('.newb').classList.toggle('on', !!isNew);
-    if (fanfare) { SFX.fanfare(f.r); sparkles(f.r === 'N' ? 12 : 20 + RANKS.indexOf(f.r) * 14, f.r); if (isNew) setTimeout(SFX.newbie, 1000); }
+    if (fanfare) { SFX.fanfare(f.r); sparkles(f.r === 'N' ? 8 : 12 + RANKS.indexOf(f.r) * 7, f.r); if (isNew) setTimeout(SFX.newbie, 1000); }
     let ready = false; setTimeout(() => ready = true, 600);
-    const close = () => { if (rvMoved) { rvMoved = false; return; } if (!ready) return; rv.removeEventListener('click', close); rv.classList.remove('on'); rvS.remove(rvFish); rvFish = null; res(); };
+    const close = () => { if (rvMoved) { rvMoved = false; return; } if (!ready) return; rv.removeEventListener('click', close); rv.classList.remove('on'); rvS.remove(rvFish); rvFish = null; closeRV(); res(); };
     rv.addEventListener('click', close);
   });
 }
@@ -1438,12 +1503,32 @@ function compileAll(obj) {
   return Promise.all([a, b]).catch(() => { });
 }
 // 魚を出す前に描画の準備（シェーダーと画像の転送）を済ませておく
-async function prepFish(f, motion) {
+// 一度にやると動きが止まるので、少しずつ分けて進める。jump：釣り場で跳ねる魚の分も用意する
+const breathe = () => new Promise(r => setTimeout(r));
+async function prepFish(f, motion, jump = true) {
   const m = await buildFish(f, motion);
-  await compileAll(m);
-  m.traverse(o => { for (const mt of [].concat(o.material || [])) for (const k in mt) if (mt[k] && mt[k].isTexture) renderer.initTexture(mt[k]); });
+  await breathe();
+  if (jump) await compileAll(m);
+  await renderer.compileAsync(m, rvC, rvS);
+  const tx = new Set(), add = t => { if (t && t.isTexture && t.image) tx.add(t); };
+  m.traverse(o => { for (const mt of [].concat(o.material || [])) {
+    for (const k in mt) add(mt[k]);
+    const u = renderer.properties.get(mt).uniforms; for (const k in u || {}) add(u[k].value);
+  } });
+  for (const t of tx) { await breathe(); renderer.initTexture(t); }
+  await warmDraw(m);
   return m;
 }
+// 画面のすみの1点に一度描いて、形のデータも送っておく（すぐあとに画面全体を描くので見えない）
+const warmDraw = m => new Promise(res => warmQ.push(() => {
+  const now = rvFish; if (now) now.visible = false;
+  rvS.add(m);
+  renderer.autoClear = false; renderer.setViewport(0, 0, 1, 1); renderer.setScissor(0, 0, 1, 1); renderer.setScissorTest(true);
+  try { renderer.render(rvS, rvC); } catch (e) { console.warn('warm draw', e); }
+  renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight); renderer.autoClear = true;
+  rvS.remove(m); if (now) now.visible = true;
+  res();
+}));
 // 起動時に、あとで初めて出てくるもの（浮・光の柱・波紋・後光・魚）の描画準備をまとめて済ませる。
 // 魚は1匹ずっと持っておく：魚が全部消えると three.js が魚用の描画プログラムを捨て、次に釣った瞬間に作り直して止まるため
 let keepFish = null;
@@ -1458,7 +1543,8 @@ async function warmUp() {
   try {
     keepFish = await buildFish({ ...FISH[0], crown: true }, 'air'); // シーンには入れない（入れると消したときに捨てられる）
     await compileAll(keepFish);
-    await rvR.compileAsync(keepFish, rvC, rvS);
+    await renderer.compileAsync(keepFish, rvC, rvS);
+    await warmDraw(keepFish);
   } catch (e) { console.warn('warm fish', e); }
   await compileAll(scene);
   renderer.render(scene, camera);
@@ -1468,8 +1554,7 @@ async function warmUp() {
 
 // ---------------- 描画が止められたとき ----------------
 // iPhone はメモリが足りなくなると描画をいったん止めて、画像を全部捨てることがある。戻ったら写真・まわりの光・影を作り直す
-$('c').addEventListener('webglcontextrestored', () => { skyEnv(); aimSun(); photos.forEach(t => { if (t.image) fillPhoto(t); }); });
-$('fc').addEventListener('webglcontextrestored', roomEnv);
+$('c').addEventListener('webglcontextrestored', () => { skyEnv(); roomEnv(); aimSun(); photos.forEach(t => { if (t.image) fillPhoto(t); }); });
 // 絵を描いた canvas も一緒に消えることがあるので、中身を普通のメモリに写しておく
 function keepCanvas(root) {
   const keep = t => { if (t && t.isTexture && t.image instanceof HTMLCanvasElement) { const c = t.image; t.image = c.getContext('2d').getImageData(0, 0, c.width, c.height); } };
@@ -1494,4 +1579,4 @@ renderer.setAnimationLoop(loop);
 loaded.then(() => { $('load').textContent = '釣り場を準備中… 99%'; return Promise.race([Promise.all(photos.map(t => t.ready)), sleepMs(20000)]); }).then(warmUp).then(() => keepCanvas(scene)).then(() => { $('load').style.display = 'none'; $('go').style.display = ''; })
   .catch(e => { $('load').textContent = '読み込みに失敗しました: ' + e.message; });
 // 確認用（?debug のときだけ中身を見られるようにする）
-if (/[?&]debug/.test(location.search)) window.__g = { THREE, scene, camera, rig, clock, step: n => { const g = clock.getDelta; clock.getDelta = () => .05; for (let i = 0; i < n; i++) loop(); clock.getDelta = g; }, renderer, beamMat, water, setSpot, walkTo, SPOTS, sunL, aimSun, FISH, buildFish, scaleLook, waterLook, fits, rvR, rvS, rvC, reveal, photos, bobbers, spray, ripple, setBend: v => { rodBendT = v; } };
+if (/[?&]debug/.test(location.search)) window.__g = { THREE, scene, camera, rig, clock, step: n => { const g = clock.getDelta; clock.getDelta = () => .05; for (let i = 0; i < n; i++) loop(); clock.getDelta = g; }, renderer, beamMat, water, setSpot, walkTo, SPOTS, sunL, aimSun, FISH, buildFish, scaleLook, waterLook, fits, plants, prepFish, EXPOSURE, rvS, rvC, reveal, photos, bobbers, spray, ripple, setBend: v => { rodBendT = v; } };
