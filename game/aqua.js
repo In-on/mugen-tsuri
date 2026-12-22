@@ -136,7 +136,7 @@ vec3 aqGlow(vec3 p, vec3 n){
     s += eC[i]*eN[i].w*f*(.12+.88*max(dot(n,l),0.))/(1.+d2*2.4);
   }
   vec2 cp = abs(n.y) > .5 ? p.xz*4.2 : vec2(p.x+p.z,p.y)*4.2;
-  s *= .72 + 1.5*aqNet(cp)*(abs(n.y) > .5 ? 1. : .35);   // 水のゆらぎが床や天井に映る
+  s *= n.y < -.5 ? .85 : .72 + 1.5*aqNet(cp)*(n.y > .5 ? 1. : .35);   // 水のゆらぎが床と壁に映る（天井には映さない）
   float ex = ${X.toFixed(2)}-abs(p.x), ez = ${Z.toFixed(2)}-abs(p.z), top = ${H.toFixed(2)}-p.y;
   vec3 warm = vec3(1.,.6,.3);
   if (n.y < -.5) s += warm*(exp(-min(ex,ez)*3.2)*2.6+.42)+vec3(.05,.12,.16);      // 天井のふちの間接照明
