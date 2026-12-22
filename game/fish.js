@@ -129,7 +129,7 @@ export function loadFish(f) {
   return p;
 }
 // 水槽用：画像を縮めておく。部屋を出たら dropFish で捨てて、次は元の細かさで読み直す
-export async function shrinkFish(f) { if (OTHER[f.key] || f === FISH[0]) return; await loadFish(f); await KIT.shrinkFish(f.key); }
+export async function shrinkFish(f, max) { if (OTHER[f.key] || f === FISH[0]) return; await loadFish(f); await KIT.shrinkFish(f.key, max); }
 export function dropFish(key) { if (cache.has(key) && key !== FISH[0].key) { cache.delete(key); KIT.unloadFish(key); } }
 // 古い魚から捨てる（いま画面に出ている魚は残す）
 function trim() {

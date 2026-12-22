@@ -54,7 +54,10 @@ body.aqon #hud,body.aqon #mv,body.aqon #ctl,body.aqon #aqBtn,body.aqon #edge{dis
 .aqtop b{font-weight:500;font-size:20px;letter-spacing:.3em;text-shadow:0 0 12px #38d3ff,0 0 3px #0a6fb0}
 .aqtop span{flex:1;white-space:nowrap;font-weight:800;font-size:clamp(11px,3.1vw,14px);text-shadow:0 1px 6px #000}
 .aqtop button,.aqbar button{pointer-events:auto}
-#aqtip{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 84px);margin:0;padding:0 20px;text-align:center;font-weight:800;font-size:13px;text-shadow:0 1px 6px #000,0 0 2px #000;pointer-events:none}
+#aqtip{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 66px);margin:0;padding:0 20px;text-align:center;font-weight:800;font-size:13px;text-shadow:0 1px 6px #000,0 0 2px #000;pointer-events:none}
+#aqstick{position:absolute;left:18px;bottom:calc(env(safe-area-inset-bottom) + 92px);width:116px;height:116px;border-radius:50%;touch-action:none;background:radial-gradient(circle,#0a1e2c55 40%,#0a1e2c99);border:1.5px solid #bff4ff66;box-shadow:0 4px 18px #0006}
+#aqstick i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:radial-gradient(circle at 38% 30%,#e9fdff,#5fd4f2 60%,#2592c4);box-shadow:0 3px 10px #0008;opacity:.82;pointer-events:none}
+#aqstick.on i{opacity:1}#aq.put #aqstick{display:none}
 .aqbar{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 22px);display:flex;justify-content:center;gap:10px;pointer-events:none}
 .aqbar .btn{white-space:nowrap;padding:0 24px;background:linear-gradient(160deg,#7df3ff,#28a9e6);color:#032a44;box-shadow:0 6px 20px #0007}
 .aqbar .btn.sub{background:#0a1e2ce6;color:#fff;border:1px solid #ffffff38;padding:0 18px}

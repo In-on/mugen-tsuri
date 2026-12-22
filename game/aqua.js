@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { addWaterLight, waterLook } from './scales.js';
 
-const W = 4.6, D = 5.4, H = 2.7, X = W / 2, Z = D / 2;   // 部屋の広さ（m）
+const W = 6.4, D = 7.4, H = 3, X = W / 2, Z = D / 2;   // 部屋の広さ（m）
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, smooth = THREE.MathUtils.smoothstep;
 let seed = 7;
@@ -20,12 +20,16 @@ export const TANKS = {
   tower: { name: 'タワー', note: '縦に長い・2匹', w: .52, h: 1.4, d: .52, stand: .3, cap: 2, k: .68 },
 };
 const MAX_PUT = 3;
+const FURN = [[X - .36, .75, .26, .76], [X - .34, -Z + .38, .2, .2], [-X + .36, Z - .5, .18, .18]];   // ベンチと鉢植え：[x, z, 横の半分, 奥行きの半分]
 // 壁の水槽。at：開口の中心、ry：向き
 const WALLS = [
-  { name: '壁の大水槽', w: 3.3, h: 1.3, d: .95, at: V3(0, 1.42, -Z), ry: 0, cap: 6, k: 1.2 },
-  { name: '左の水槽（奥）', w: .92, h: 1.42, d: .62, at: V3(-X, 1.4, -1.12), ry: Math.PI / 2, cap: 2, k: .96 },
-  { name: '左の水槽（手前）', w: .92, h: 1.42, d: .62, at: V3(-X, 1.4, .42), ry: Math.PI / 2, cap: 2, k: .96 },
+  { name: '壁の大水槽', w: 4.2, h: 1.5, d: 1.7, at: V3(0, 1.5, -Z), ry: 0, cap: 6, k: 1.2 },
+  { name: '左の水槽（奥）', w: .92, h: 1.42, d: .82, at: V3(-X, 1.45, -1.7), ry: Math.PI / 2, cap: 2, k: .96 },
+  { name: '左の水槽（手前）', w: .92, h: 1.42, d: .82, at: V3(-X, 1.45, .3), ry: Math.PI / 2, cap: 2, k: .96 },
 ];
+
+// 壁の水槽にしか入れられない大きな魚：[体の長さ(m), 泳ぐ速さ, 曲がる速さ]
+const GIANT = { jinbei: [1.48, .16, .5] };
 
 // ---------------- 質感の画像（その場で描く） ----------------
 function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: true })]; }
@@ -286,7 +290,7 @@ function interior(w, h, d, open, style) {
     g.computeVertexNormals(); add(g, M.sand);
   }
   // 石や草は低く少なめに、三分の一の位置へまとめる。上と中央はあけて、魚の泳ぐ場所にする
-  const small = [], put = (n, x, z, s, ry = 0, up = 0) => { for (const k of KIT[n]) { const o = add(k.geometry, k.material, x * w, sandY(x * w, z * d) + up, z * d); o.scale.setScalar(s); o.rotation.y = ry; if (/hair|fern|crypt|anubias/.test(n)) small.push(o); } };
+  const small = [], put = (n, x, z, s, ry = 0, up = 0) => { for (const k of KIT[n]) { const o = add(k.geometry, k.material, x * w, sandY(x * w, z * d) + up, z * d); o.scale.setScalar(s * (w > 2 ? 1.22 : 1)); o.rotation.y = ry; if (/hair|fern|crypt|anubias/.test(n)) small.push(o); } };
   for (const a of LAYOUT[open ? (h > 1 ? 'tower' : w > 1 ? 'wide' : 'cube') : ['big', 'left1', 'left2'][style]]) put(...a);
   // 水面・光・泡
   const top = add(new THREE.PlaneGeometry(w, d), M.top, 0, h - .03, 0); top.rotation.x = -Math.PI / 2; top.renderOrder = 1;
@@ -315,6 +319,7 @@ function interior(w, h, d, open, style) {
 const HTML = `
 <div class="aqtop"><b>AQUA</b><span id="aqname"></span><button class="pill" id="aqout">釣り場へ</button></div>
 <p id="aqtip"></p>
+<div id="aqstick" aria-label="移動スティック"><i></i></div>
 <div class="aqbar" id="aqbar"></div>
 <div id="aqsheet"><div class="aqcard"><div class="aqhd"><b id="aqst"></b><button class="pill" id="aqsc">閉じる</button></div><div id="aqin"></div><div class="dgrid" id="aqgrid"></div></div></div>
 <div id="aqveil"><b>AQUA</b><i>水槽に明かりを入れています…</i></div>`;
@@ -327,13 +332,13 @@ export function createAqua(ctx) {
   const byKey = Object.fromEntries(FISH.map(f => [f.key, f]));
   const st = save.aqua = Object.assign({ w: [], t: [] }, save.aqua);   // w：壁の水槽の魚、t：置いた水槽。魚は名前（key）で覚える
   WALLS.forEach((_, i) => { st.w[i] = (st.w[i] || []).filter(k => byKey[k]); });
-  st.t = st.t.filter(t => TANKS[t.type]).slice(0, MAX_PUT); st.t.forEach(t => { t.f = (t.f || []).filter(k => byKey[k]); });
+  st.t = st.t.filter(t => TANKS[t.type]).slice(0, MAX_PUT); st.t.forEach(t => { t.f = (t.f || []).filter(k => byKey[k] && !GIANT[k]); });
 
   const room = new THREE.Scene(), wet = new THREE.Scene();   // 部屋と、水槽の中（明かりが違うので分ける）
   const cam = new THREE.PerspectiveCamera(66, 1, .05, 30), cam2 = cam.clone();
   cam.rotation.order = cam2.rotation.order = 'YXZ';
   const mir = new THREE.WebGLRenderTarget(512, 512, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-  const eye = { p: V3(0, 1.5, 2.25), yaw: 0, pitch: -.1 }, to = { p: eye.p.clone(), yaw: 0, pitch: -.04 };
+  const eye = { p: V3(0, 1.5, Z - .95), yaw: 0, pitch: -.1 }, to = { p: eye.p.clone(), yaw: 0, pitch: -.04 };
   const tanks = [];   // { name, w,h,d, cap, k, G（中身）, body（台）, fish:[], keys:配列（保存データ）, put, pick }
   let on = false, built = null, focus = null, placing = null, sheet = null, floorM, n = 0, pr = Math.min(devicePixelRatio, 1.6), pT = 0, pN = 0;
 
@@ -377,13 +382,13 @@ export function createAqua(ctx) {
     { const step = .078, k = Math.floor((D - .1) / step), im = new THREE.InstancedMesh(new THREE.BoxGeometry(.045, H - .2, .036), M.walnut, k), m4 = new THREE.Matrix4(), c = new THREE.Color();
       for (let i = 0; i < k; i++) { im.setMatrixAt(i, m4.setPosition(X - .024, (H - .2) / 2 + .07, -Z + .08 + i * step)); im.setColorAt(i, c.setScalar(rr(.62, 1.1))); } room.add(im); }
     // ライティングレールとスポットライト
-    for (const x of [-.75, .75]) {
-      mesh(new THREE.BoxGeometry(.03, .025, 3.4), M.black, x, H - .168, -.1);
-      for (const z of [-1.3, .1, 1.3]) { const g = new THREE.Group(); g.position.set(x, H - .24, z); g.rotation.set(-.35, 0, x > 0 ? .5 : -.2);
+    for (const x of [-1.15, 1.15]) {
+      mesh(new THREE.BoxGeometry(.03, .025, 5), M.black, x, H - .168, -.1);
+      for (const z of [-2, -.6, .8, 2]) { const g = new THREE.Group(); g.position.set(x, H - .24, z); g.rotation.set(-.35, 0, x > 0 ? .5 : -.2);
         g.add(new THREE.Mesh(new THREE.CylinderGeometry(.034, .034, .13, 20), M.black)); const c = new THREE.Mesh(new THREE.CircleGeometry(.027, 20), M.led); c.rotation.x = Math.PI / 2; c.position.y = -.066; g.add(c); room.add(g); }
     }
     const spot = (x, z, tx, ty, tz, k, a) => { const s = new THREE.SpotLight(0xffd9ae, k, 7, a, .85, 1.7); s.position.set(x, H - .25, z); s.target.position.set(tx, ty, tz); room.add(s, s.target); };
-    spot(.75, .1, X, .9, .7, 15, .62); spot(0, .6, 0, 0, .1, 9, .75);
+    spot(1.15, .1, X, 1, .7, 30, .66); spot(0, 1, 0, 0, .3, 16, .8);
     // ベンチ
     { const g = new THREE.Group(); g.position.set(X - .36, 0, .75);
       const c = new THREE.Mesh(new RoundedBoxGeometry(.5, .11, 1.5, 5, .045), M.leather); c.position.y = .43; g.add(c);
@@ -442,7 +447,7 @@ export function createAqua(ctx) {
     const [a, b] = half(t), { x, z } = t.put, m = .06;
     if (Math.abs(x) + a > X - .05 || Math.abs(z) + b > Z - .05) return false;
     const hit = (cx, cz, ca, cb) => Math.abs(x - cx) < a + ca + m && Math.abs(z - cz) < b + cb + m;
-    if (hit(X - .36, .75, .26, .76) || hit(X - .34, -Z + .38, .2, .2) || hit(-X + .36, Z - .5, .18, .18)) return false;
+    if (FURN.some(f => hit(...f))) return false;
     return !tanks.some(o => o !== t && o.put && hit(o.put.x, o.put.z, ...half(o)));
   }
   function removeTank(t) {
@@ -456,12 +461,12 @@ export function createAqua(ctx) {
   const addFish = (t, key) => line = line.then(() => loadFish(t, key)).catch(e => console.warn('aqua fish', key, e));   // 1匹ずつ順番に用意する
   async function loadFish(t, key) {
     if (!on || !tanks.includes(t) || t.fish.filter(f => f.key === key).length >= t.keys.filter(k => k === key).length) return;
-    await shrinkFish(byKey[key]);
+    const big = GIANT[key]; await shrinkFish(byKey[key], big ? 2048 : 1024);
     const m = await buildFish({ ...byKey[key], crown: true }), g = new THREE.Group(), cm = m.userData.actor.info.typicalCm || CM[key] || 25;
     if (!on || !tanks.includes(t)) { m.userData.actor.seen = true; return; }
     m.rotation.set(0, 0, 0); g.add(m);
-    const l = Math.min(clamp(.1 * cm ** .38, .17, .6) * t.k, t.w * .4, t.d * .86); g.scale.setScalar(l);
-    const f = { key, g, m, l, low: LOW.has(key), yaw: rand() * 6.3, sp: rr(.75, 1.25), p: V3(), to: V3(), wait: 0, show: 0 };
+    const l = big ? Math.min(big[0], t.w * .74, t.d * .88) : Math.min(clamp(.1 * cm ** .38, .17, .6) * t.k, t.w * .4, t.d * .86); g.scale.setScalar(l);
+    const f = { key, g, m, l, v: big ? big[1] : 0, turn: big ? big[2] : 1.1, low: LOW.has(key), yaw: rand() * 6.3, sp: rr(.75, 1.25), p: V3(), to: V3(), wait: 0, show: 0 };
     await ctx.ready(m, cam, wet);
     if (!on || !tanks.includes(t)) { m.userData.actor.seen = true; return; }
     aim(t, f); f.p.copy(f.to); aim(t, f);
@@ -482,9 +487,9 @@ export function createAqua(ctx) {
     const dx = f.to.x - f.p.x, dz = f.to.z - f.p.z, far = Math.hypot(dx, dz); f.wait -= dt;
     if (far < f.l * .5 || f.wait < 0) aim(t, f);
     let want = Math.atan2(-dz, dx);
-    for (const o of t.fish) if (o !== f) { const ax = f.p.x - o.p.x, az = f.p.z - o.p.z, dd = Math.hypot(ax, az, (f.p.y - o.p.y) * 1.5), r = (f.l + o.l) * .5; if (dd < r) { f.p.y += Math.sign(f.p.y - o.p.y || .5) * (1 - dd / r) * .06 * dt; f.p.z += Math.sign(az || .5) * (1 - dd / r) * .05 * dt; } }
-    let df = Math.atan2(Math.sin(want - f.yaw), Math.cos(want - f.yaw)); f.yaw += clamp(df, -1, 1) * dt * 1.1;
-    const v = f.l * (f.low ? .12 : .34) * f.sp * (.35 + .65 * Math.max(0, Math.cos(df)));
+    for (const o of t.fish) if (o !== f) { const ax = f.p.x - o.p.x, az = f.p.z - o.p.z, dd = Math.hypot(ax, az, (f.p.y - o.p.y) * 1.5), r = (f.l + o.l) * .5; if (dd < r && !(f.v && !o.v)) { const h = o.v && !f.v ? 7 : 1; f.p.y += Math.sign(f.p.y - o.p.y || .5) * (1 - dd / r) * .06 * h * dt; f.p.z += Math.sign(az || .5) * (1 - dd / r) * .05 * h * dt; } }
+    let df = Math.atan2(Math.sin(want - f.yaw), Math.cos(want - f.yaw)); f.yaw += clamp(df, -1, 1) * dt * f.turn;
+    const v = f.l * (f.v || (f.low ? .12 : .34)) * f.sp * (.35 + .65 * Math.max(0, Math.cos(df)));
     f.p.x += Math.cos(f.yaw) * v * dt; f.p.z -= Math.sin(f.yaw) * v * dt;
     const vy = clamp(f.to.y - f.p.y, -1, 1) * .22; f.p.y += vy * dt;
     // ガラスにぶつからないように
@@ -503,13 +508,15 @@ export function createAqua(ctx) {
   const btn = (id, label, cls = '') => `<button class="btn ${cls}" data-a="${id}">${label}</button>`;
   const tip = s => { $('aqtip').textContent = s; };
   function ui() {
+    el.classList.toggle('put', !!placing); if (placing) stickOff();
     $('aqname').textContent = placing ? '水槽を置く' : focus ? `${focus.name}　${focus.keys.length}/${focus.cap}匹` : '';
     $('aqout').textContent = focus && !placing ? '部屋にもどる' : '釣り場へ'; $('aqout').style.visibility = placing ? 'hidden' : '';
     $('aqbar').innerHTML = placing ? btn('no', 'やめる', 'sub') + btn('turn', '回す', 'sub') + btn('ok', 'ここに置く')
       : focus ? (focus.put ? btn('move', '動かす', 'sub') + btn('del', 'しまう', 'sub') : '') + btn('fish', '王魚を入れる') : btn('put', '＋ 水槽を置く');
-    tip(placing ? '床をなぞって場所を決めてください' : focus ? '' : 'なぞる：見回す　床：歩く　水槽：近づく');
+    tip(placing ? '床をなぞって場所を決めてください' : focus ? '' : 'スティック：歩く　なぞる：見回す　水槽をタップ：近づく');
   }
   function openSheet(kind) {
+    stickOff();
     sheet = kind; $('aqsheet').classList.add('on'); const g = $('aqgrid'); g.scrollTop = 0;
     if (kind === 'put') {
       $('aqst').textContent = `置く水槽をえらぶ（あと${MAX_PUT - tanks.filter(t => t.put).length}つ）`; $('aqin').innerHTML = '';
@@ -520,7 +527,7 @@ export function createAqua(ctx) {
     const t = focus; $('aqst').textContent = `${t.name}　${t.keys.length}/${t.cap}匹`;
     $('aqin').innerHTML = t.keys.map((k, i) => `<button data-o="${i}" aria-label="${byKey[k].name}を出す"><img src="${thumb(byKey[k])}" alt=""><i>×</i></button>`).join('') || '<span>まだ魚がいません</span>';
     const list = FISH.filter(f => own(f) > 0).sort((a, b) => b.id - a.id);
-    $('aqgrid').innerHTML = list.map(f => { const left = own(f) - used(f.key); return `<button class="dc got" ${left < 1 || t.keys.length >= t.cap ? 'disabled' : ''} style="${cardVars(f)}" data-k="${f.key}">${CK(true)}<img loading="lazy" src="${thumb(f)}" alt=""><em>${f.r}</em><b>${f.name}</b><span class="ct">${left > 0 ? `あと${left}匹` : '水槽の中'}</span></button>`; }).join('')
+    $('aqgrid').innerHTML = list.map(f => { const left = own(f) - used(f.key), no = t.put && GIANT[f.key]; return `<button class="dc got" ${no || left < 1 || t.keys.length >= t.cap ? 'disabled' : ''} style="${cardVars(f)}" data-k="${f.key}">${CK(true)}<img loading="lazy" src="${thumb(f)}" alt=""><em>${f.r}</em><b>${f.name}</b><span class="ct">${no ? '壁の水槽だけ' : left > 0 ? `あと${left}匹` : '水槽の中'}</span></button>`; }).join('')
       || '<p class="aqno">王魚がまだいません。釣り場で王冠つきの魚を釣ると、ここに出てきます。</p>';
   }
   const closeSheet = () => { sheet = null; $('aqsheet').classList.remove('on'); };
@@ -530,7 +537,7 @@ export function createAqua(ctx) {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     if (b.dataset.t) { closeSheet(); startPut(b.dataset.t); SFX.click(); }
     else if (b.dataset.k) {
-      const f = byKey[b.dataset.k]; if (focus.keys.length >= focus.cap || own(f) <= used(f.key)) return;
+      const f = byKey[b.dataset.k]; if (focus.keys.length >= focus.cap || own(f) <= used(f.key) || (focus.put && GIANT[f.key])) return;
       focus.keys.push(f.key); saveNow(); SFX.plop(); addFish(focus, f.key); fishSheet(); ui();
       if (focus.keys.length >= focus.cap) closeSheet();
     } else if (b.dataset.o) {
@@ -543,7 +550,7 @@ export function createAqua(ctx) {
     out: for (const z of [.3, -.6, 1, -1.4]) for (const x of [0, .8, -.9, -1.5, 1.3]) { d.x = x; d.z = z; if (okAt(t)) break out; }
     moveTank(t); beginMove(t);
   }
-  function beginMove(t) { placing = { t, old: { ...t.put } }; focus = null; t.mark.visible = true; to.p.set(0, 2.2, Z - .25); to.yaw = nearest(0); to.pitch = -.5; mark(); ui(); }
+  function beginMove(t) { placing = { t, old: { ...t.put } }; focus = null; t.mark.visible = true; to.p.set(t.put.x * .85, 2.4, Z - .3); to.yaw = nearest(0); to.pitch = -.5; mark(); ui(); }
   function mark() { const ok = okAt(placing.t); placing.t.mark.material.color.set(ok ? 0x4fe3ff : 0xff4a55); const b = $('aqbar').querySelector('[data-a=ok]'); if (b) b.disabled = !ok; }
   function endMove(ok) {
     const { t, old } = placing; if (ok && !okAt(t)) return; placing = null; t.mark.visible = false;
@@ -563,19 +570,35 @@ export function createAqua(ctx) {
 
   // ---- 見る・歩く ----
   const LIM = .35;
+  // 移動スティック：倒した向きへ、見ている方向を基準に歩く
+  const stick = { x: 0, y: 0, id: null }, pad = $('aqstick'), R = 38;
+  function stickOff() { stick.x = stick.y = 0; stick.id = null; pad.classList.remove('on'); pad.firstElementChild.style.transform = ''; }
+  function stickTo(e) {
+    const b = pad.getBoundingClientRect(); let x = (e.clientX - b.left - b.width / 2) / R, y = (e.clientY - b.top - b.height / 2) / R; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
+    pad.firstElementChild.style.transform = `translate(${x * R}px,${y * R}px)`; const m = Math.min(1, l), k = m < .14 ? 0 : (m - .14) / .86 / (m || 1); stick.x = x * k; stick.y = y * k;
+  }
+  pad.addEventListener('pointerdown', e => { e.stopPropagation(); if (stick.id !== null) return; stick.id = e.pointerId; try { pad.setPointerCapture(e.pointerId); } catch (_) { } pad.classList.add('on'); stickTo(e); });
+  pad.addEventListener('pointermove', e => { e.stopPropagation(); if (e.pointerId === stick.id) stickTo(e); });
+  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(n, e => { e.stopPropagation(); if (e.pointerId === stick.id) stickOff(); });
+  function walk(dt) {
+    if (placing || sheet || (!stick.x && !stick.y)) return;
+    if (focus) { focus = null; to.p.copy(eye.p); to.pitch = clamp(to.pitch, -.2, .1); ui(); }
+    const s = Math.sin(eye.yaw), c = Math.cos(eye.yaw), v = 2 * dt; to.p.x += (stick.x * c + stick.y * s) * v; to.p.z += (stick.y * c - stick.x * s) * v; to.p.y = 1.5; inRoom(to.p);
+  }
   function inRoom(p) {   // 壁や置いた水槽の中に入らないように
-    for (const t of tanks) if (t.put && t !== focus) {
-      const [a, b] = half(t).map(v => v + .3), dx = p.x - t.put.x, dz = p.z - t.put.z; if (Math.abs(dx) >= a || Math.abs(dz) >= b) continue;
-      const out = [[a - Math.abs(dx), 'x', t.put.x + (Math.sign(dx) || 1) * a, X], [b - Math.abs(dz), 'z', t.put.z + (Math.sign(dz) || 1) * b, Z], [a + Math.abs(dx), 'x', t.put.x - (Math.sign(dx) || 1) * a, X], [b + Math.abs(dz), 'z', t.put.z - (Math.sign(dz) || 1) * b, Z]].filter(o => Math.abs(o[2]) <= o[3] - LIM).sort((m, n) => m[0] - n[0])[0];
+    const solid = [...FURN, ...tanks.filter(t => t.put && t !== focus).map(t => [t.put.x, t.put.z, ...half(t)])];
+    for (const [cx, cz, ha, hb] of solid) {
+      const a = ha + .3, b = hb + .3, dx = p.x - cx, dz = p.z - cz; if (Math.abs(dx) >= a || Math.abs(dz) >= b) continue;
+      const out = [[a - Math.abs(dx), 'x', cx + (Math.sign(dx) || 1) * a, X], [b - Math.abs(dz), 'z', cz + (Math.sign(dz) || 1) * b, Z], [a + Math.abs(dx), 'x', cx - (Math.sign(dx) || 1) * a, X], [b + Math.abs(dz), 'z', cz - (Math.sign(dz) || 1) * b, Z]].filter(o => Math.abs(o[2]) <= o[3] - LIM).sort((m, n) => m[0] - n[0])[0];
       if (out) p[out[1]] = out[2];
     }
     p.x = clamp(p.x, -X + LIM, X - LIM); p.z = clamp(p.z, -Z + LIM, Z - LIM); return p;
   }
-  function home() { focus = null; inRoom(to.p.set(0, 1.5, Z - .45)); to.yaw = nearest(0); to.pitch = -.1; }
+  function home() { focus = null; inRoom(to.p.set(0, 1.5, Z - .95)); to.yaw = nearest(0); to.pitch = -.1; }
   const nearest = a => eye.yaw + Math.atan2(Math.sin(a - eye.yaw), Math.cos(a - eye.yaw));
   function look(t) {
     focus = t; const vf = cam.fov * Math.PI / 360, hf = Math.atan(Math.tan(vf) * cam.aspect);
-    const dist = clamp(Math.max(t.w / 2 / Math.tan(hf), t.h / 2 / Math.tan(vf)) * 1.12, .7, 2.5) + (t.put ? t.d / 2 : 0);
+    const dist = clamp(Math.max(t.w / 2 / Math.tan(hf), t.h / 2 / Math.tan(vf)) * 1.12, .7, 3) + (t.put ? t.d / 2 : 0);
     const n = t.nrm.clone(); let best = n, bd = -1;   // 置いた水槽は、いちばん離れて見られる向きから
     for (const s of t.put ? [n, n.clone().negate()] : [n]) { const q = inRoom(t.at.clone().addScaledVector(s, dist)), l = q.distanceTo(t.at); if (l > bd + .05) { bd = l; best = s; } }
     to.p.copy(inRoom(t.at.clone().addScaledVector(best, dist))); to.p.y = clamp(t.at.y + .04, .8, 1.7);
@@ -586,17 +609,17 @@ export function createAqua(ctx) {
   let drag = null;
   function dragTank(e) {
     cast(e); if (!ray.ray.intersectPlane(plane, hitP)) return; const t = placing.t, [a, b] = half(t), g = v => Math.round(v / .05) * .05;
-    t.put.x = clamp(g(hitP.x), -X + a + .06, X - a - .06); t.put.z = clamp(g(hitP.z), -Z + b + .06, Z - b - .06); moveTank(t); mark();
+    t.put.x = clamp(g(hitP.x), -X + a + .06, X - a - .06); t.put.z = clamp(g(hitP.z), -Z + b + .06, Z - b - .06); moveTank(t); mark(); to.p.x = t.put.x * .85;   // 部屋のはしまで置けるように、横へついていく
   }
-  el.addEventListener('pointerdown', e => { if (e.target !== el) return; drag = { x: e.clientX, y: e.clientY, yaw: to.yaw, pitch: to.pitch, m: 0 }; el.setPointerCapture(e.pointerId); if (placing) dragTank(e); });
+  el.addEventListener('pointerdown', e => { if (e.target !== el || drag) return; drag = { x: e.clientX, y: e.clientY, yaw: to.yaw, pitch: to.pitch, m: 0, id: e.pointerId }; el.setPointerCapture(e.pointerId); if (placing) dragTank(e); });
   el.addEventListener('pointermove', e => {
-    if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.m = Math.max(drag.m, Math.hypot(dx, dy));
+    if (!drag || e.pointerId !== drag.id) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.m = Math.max(drag.m, Math.hypot(dx, dy));
     if (placing) return dragTank(e); if (drag.m < 8) return;
     to.yaw = drag.yaw + dx * .0042; to.pitch = clamp(drag.pitch + dy * .0032, -.9, .7);
   });
-  el.addEventListener('pointercancel', () => { drag = null; });
+  el.addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id) drag = null; });
   el.addEventListener('pointerup', e => {
-    const tap = drag && drag.m < 8; drag = null; if (!tap || placing) return; cast(e);
+    if (!drag || e.pointerId !== drag.id) return; const tap = drag.m < 8; drag = null; if (!tap || placing) return; cast(e);
     const h = ray.intersectObjects(picks, false)[0];
     if (h) { const t = h.object.userData.t; SFX.click(); if (focus === t) openSheet('fish'); else look(t); ui(); return; }
     if (ray.ray.intersectPlane(plane, hitP) && Math.abs(hitP.x) < X && Math.abs(hitP.z) < Z) { focus = null; to.p.copy(inRoom(hitP.setY(1.5))); to.pitch = -.06; ui(); }
@@ -607,7 +630,7 @@ export function createAqua(ctx) {
   const fr = new THREE.Frustum(), fm = new THREE.Matrix4(), sph = new THREE.Sphere(), bias = new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1);
   function draw(c) { renderer.autoClear = true; renderer.render(room, c); renderer.autoClear = false; renderer.render(wet, c); renderer.autoClear = true; }
   function frameStep(dt, raw) {
-    uT.value += dt; const k = 1 - Math.exp(-dt * 5);
+    walk(dt); uT.value += dt; const k = 1 - Math.exp(-dt * 5);
     eye.p.lerp(to.p, k); eye.yaw += (to.yaw - eye.yaw) * k; eye.pitch += (to.pitch - eye.pitch) * k;
     cam.position.copy(eye.p); cam.position.y += Math.sin(uT.value * .9) * .004; cam.rotation.set(eye.pitch, eye.yaw, 0); cam.updateMatrixWorld(true);
     fr.setFromProjectionMatrix(fm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse.copy(cam.matrixWorld).invert()));
@@ -642,7 +665,7 @@ export function createAqua(ctx) {
       line = line.then(() => { busyLine = false; pT = pN = 0; });
     },
     close() {
-      if (placing) endMove(false); closeSheet(); on = this.ok = false; el.classList.remove('on'); const ks = new Set();
+      if (placing) endMove(false); stickOff(); drag = null; closeSheet(); on = this.ok = false; el.classList.remove('on'); const ks = new Set();
       for (const t of tanks) { t.fish.forEach(f => { ks.add(f.key); offFish(f); }); t.fish.length = 0; }
       return ks;
     },
