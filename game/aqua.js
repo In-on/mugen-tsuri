@@ -19,6 +19,7 @@ export const TANKS = {
   wide: { name: 'ワイド', note: '黒い台つき・3匹', w: 1.2, h: .5, d: .44, stand: .72, cap: 3, k: .74 },
   tower: { name: 'タワー', note: '縦に長い・2匹', w: .52, h: 1.4, d: .52, stand: .3, cap: 2, k: .68 },
 };
+const AQ_ALL = true;   // 今だけ：釣っていなくても、全種の王魚を何匹でも入れられる（false で、釣った数だけに戻る）
 const MAX_PUT = 3;
 const FURN = [[X - .36, .75, .26, .76], [X - .34, -Z + .38, .2, .2], [-X + .36, Z - .5, .18, .18]];   // ベンチと鉢植え：[x, z, 横の半分, 奥行きの半分]
 // 壁の水槽。at：開口の中心、ry：向き
@@ -501,7 +502,7 @@ export function createAqua(ctx) {
   }
 
   // ---- 王魚の数 ----
-  const own = f => (save.k && save.k[f.id]) || 0, used = k => tanks.reduce((n, t) => n + t.keys.filter(x => x === k).length, 0);
+  const own = f => AQ_ALL ? Infinity : (save.k && save.k[f.id]) || 0, used = k => tanks.reduce((n, t) => n + t.keys.filter(x => x === k).length, 0);
   const saveNow = () => { st.t = tanks.filter(t => t.put && !t.ghost).map(t => t.put); persist(); };
 
   // ---- 画面のボタン ----
@@ -527,7 +528,7 @@ export function createAqua(ctx) {
     const t = focus; $('aqst').textContent = `${t.name}　${t.keys.length}/${t.cap}匹`;
     $('aqin').innerHTML = t.keys.map((k, i) => `<button data-o="${i}" aria-label="${byKey[k].name}を出す"><img src="${thumb(byKey[k])}" alt=""><i>×</i></button>`).join('') || '<span>まだ魚がいません</span>';
     const list = FISH.filter(f => own(f) > 0).sort((a, b) => b.id - a.id);
-    $('aqgrid').innerHTML = list.map(f => { const left = own(f) - used(f.key), no = t.put && GIANT[f.key]; return `<button class="dc got" ${no || left < 1 || t.keys.length >= t.cap ? 'disabled' : ''} style="${cardVars(f)}" data-k="${f.key}">${CK(true)}<img loading="lazy" src="${thumb(f)}" alt=""><em>${f.r}</em><b>${f.name}</b><span class="ct">${no ? '壁の水槽だけ' : left > 0 ? `あと${left}匹` : '水槽の中'}</span></button>`; }).join('')
+    $('aqgrid').innerHTML = list.map(f => { const left = own(f) - used(f.key), no = t.put && GIANT[f.key]; return `<button class="dc got" ${no || left < 1 || t.keys.length >= t.cap ? 'disabled' : ''} style="${cardVars(f)}" data-k="${f.key}">${CK(true)}<img loading="lazy" src="${thumb(f)}" alt=""><em>${f.r}</em><b>${f.name}</b><span class="ct">${no ? '壁の水槽だけ' : AQ_ALL ? '入れられます' : left > 0 ? `あと${left}匹` : '水槽の中'}</span></button>`; }).join('')
       || '<p class="aqno">王魚がまだいません。釣り場で王冠つきの魚を釣ると、ここに出てきます。</p>';
   }
   const closeSheet = () => { sheet = null; $('aqsheet').classList.remove('on'); };
