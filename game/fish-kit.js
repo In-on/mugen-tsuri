@@ -10,7 +10,7 @@
 //
 // Units are metres. A fish faces +Z with its back up (+Y), centred on the body. Inside the glb the snout is +X.
 
-import { SCALE_HEAD, SCALE_NORMAL, setScale, scaleLook } from './scales.js'; // 無限釣り用：うろこの質感
+import { SCALE_HEAD, SCALE_NORMAL, WATER_FISH, setScale, scaleLook, waterLook } from './scales.js'; // 無限釣り用：うろこの質感
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 var BITE_FILL = { taiyaki: {
@@ -1607,6 +1607,7 @@ function swimMaterial(a, instanced = false) {
 		uGillBox: { value: gill ? new THREE.Vector2(Math.min(...gill.edge.map((p) => p[1])) - .006, Math.max(...gill.hinge.map((p) => p[1]))) : new THREE.Vector2() },
 		uScale: { value: new THREE.Vector3() },
 		uScaleLook: scaleLook,
+		uWater: waterLook,
 		uMouth: { value: 0 },
 		uMouthShape: { value: mouth ? new THREE.Vector4(mouth.joint[0], mouth.joint[1], ...swim.crafted ? [1, 0] : mouthCutX(mouth)) : new THREE.Vector4() },
 		uMouthEdge: { value: padXY(mouth && mouth.close === 0 ? mouth.lowerLip : mouth?.jawEdge, MOUTH_N) },
@@ -1664,7 +1665,7 @@ function swimMaterial(a, instanced = false) {
 	m.onBeforeCompile = (sh) => {
 		Object.assign(sh.uniforms, u, lookU);
 		sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\n" + SWIM_HEAD + BITE_VERT_HEAD).replace("#include <beginnormal_vertex>", SWIM_BODY).replace("#include <begin_vertex>", "vec3 transformed = fishP;" + BITE_VERT);
-		sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + GILL_FRAG_HEAD + BITE_FRAG_HEAD + "\n#ifndef TAI_CUT_ON\n#define TAI_CUT_ON false\n#endif\nuniform float uRough, uSpecK, uEnvK, uMouthIn, uAir;\n" + SCALE_HEAD + "\nuniform vec3 uAirLook;\n#ifdef HUMAN_FACE\nuniform vec3 uEyeGlow;\n#endif").replace("#include <clipping_planes_fragment>", BITE_FRAG_BEGIN + "#include <clipping_planes_fragment>").replace("#include <map_fragment>", "#include <map_fragment>\n" + PHOTO_FRAG + GILL_FRAG + FACE_FRAG + BLIND_FRAG + GAMING_FRAG + BITE_FRAG_COLOR).replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += gameGlow;" + EYE_GLOW_FRAG + BITE_FRAG_NORMAL).replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nif (vEyeBack > 0.52 || (vEyeBack > 0.25 && (vModel.z > 0.0) == gl_FrontFacing)) discard;\n#ifdef FISH_GLASS\nif (!gl_FrontFacing && (vPart < 0.5 || (vPart > 6.5 && vPart < 8.5) || vPart > 9.5)) discard;\n#endif\nroughnessFactor = uRough;\nif (vPart > 5.5 && vPart < 6.5) roughnessFactor = 0.07;\nif (vRim > 0.5 || (!gl_FrontFacing && (vPart < 0.5 || vPart > 7.5))) roughnessFactor = 0.9;").replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nif (vPart < 0.5) roughnessFactor = mix(1.0, roughnessFactor, smoothstep(0.1, 0.6, abs(dot(normal, normalize(vViewPosition)))));\n" + SCALE_NORMAL).replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nif (vPart < 0.5) { float graze = smoothstep(0.05, 0.45, abs(dot(normal, normalize(vViewPosition)))); reflectedLight.indirectSpecular *= graze; reflectedLight.directSpecular *= graze; }\nreflectedLight.directSpecular *= uSpecK * (1.0 + uScaleLook.z * scaleGloss) * scaleTint; reflectedLight.indirectSpecular *= uEnvK + uScaleLook.w * scaleGloss * scaleTint;\nif (uAir > 0.0) {\n  float airEx = 1.0;\n  #ifdef TONE_MAPPING\n  airEx = toneMappingExposure;\n  #endif\n  vec3 airW = vec3(0.2126, 0.7152, 0.0722);\n  float airE = max(dot(reflectedLight.directDiffuse + reflectedLight.indirectDiffuse, airW) / max(dot(material.diffuseColor, airW), 0.02), 1e-4) * airEx;\n  float airS = airE > uAirLook.x ? pow(uAirLook.x / airE, uAirLook.z) : airE < uAirLook.y ? min(pow(uAirLook.y / airE, uAirLook.z), 4.0) : 1.0;\n  airS = mix(1.0, airS, uAir);\n  reflectedLight.directDiffuse *= airS; reflectedLight.indirectDiffuse *= airS;\n}").replace("#include <opaque_fragment>", "if ((!TAI_CUT_ON && uMouthOn > 0.5 && !gl_FrontFacing && vRim < 0.5 && (vPart < 0.5 || vPart > 7.5)) || (uHideFar > 0.5 && vRim > 0.5 && vPart > 6.5 && vPart < 7.5 && vModel.z * vBlindView < 0.0)) outgoingLight = (uHideFar > 0.5 ? vec3(dot(reflectedLight.directDiffuse + reflectedLight.indirectDiffuse, vec3(1.0)) / max(dot(diffuseColor.rgb, vec3(1.0)), 0.004)) : (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) / max(diffuseColor.rgb, vec3(0.03))) * vec3(0.36, 0.25, 0.23) * uMouthIn;\n#include <opaque_fragment>");
+		sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + GILL_FRAG_HEAD + BITE_FRAG_HEAD + "\n#ifndef TAI_CUT_ON\n#define TAI_CUT_ON false\n#endif\nuniform float uRough, uSpecK, uEnvK, uMouthIn, uAir;\n" + SCALE_HEAD + "\nuniform vec3 uAirLook;\n#ifdef HUMAN_FACE\nuniform vec3 uEyeGlow;\n#endif").replace("#include <clipping_planes_fragment>", BITE_FRAG_BEGIN + "#include <clipping_planes_fragment>").replace("#include <map_fragment>", "#include <map_fragment>\n" + PHOTO_FRAG + GILL_FRAG + FACE_FRAG + BLIND_FRAG + GAMING_FRAG + BITE_FRAG_COLOR).replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += gameGlow;" + EYE_GLOW_FRAG + BITE_FRAG_NORMAL).replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nif (vEyeBack > 0.52 || (vEyeBack > 0.25 && (vModel.z > 0.0) == gl_FrontFacing)) discard;\n#ifdef FISH_GLASS\nif (!gl_FrontFacing && (vPart < 0.5 || (vPart > 6.5 && vPart < 8.5) || vPart > 9.5)) discard;\n#endif\nroughnessFactor = uRough;\nif (vPart > 5.5 && vPart < 6.5) roughnessFactor = 0.07;\nif (vRim > 0.5 || (!gl_FrontFacing && (vPart < 0.5 || vPart > 7.5))) roughnessFactor = 0.9;").replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nif (vPart < 0.5) roughnessFactor = mix(1.0, roughnessFactor, smoothstep(0.1, 0.6, abs(dot(normal, normalize(vViewPosition)))));\n" + SCALE_NORMAL).replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nif (vPart < 0.5) { float graze = smoothstep(0.05, 0.45, abs(dot(normal, normalize(vViewPosition)))); reflectedLight.indirectSpecular *= graze; reflectedLight.directSpecular *= graze; }\nreflectedLight.directSpecular *= uSpecK * (1.0 + uScaleLook.z * scaleGloss) * scaleTint; reflectedLight.indirectSpecular *= uEnvK + uScaleLook.w * scaleGloss * scaleTint;\nif (uAir > 0.0) {\n  float airEx = 1.0;\n  #ifdef TONE_MAPPING\n  airEx = toneMappingExposure;\n  #endif\n  vec3 airW = vec3(0.2126, 0.7152, 0.0722);\n  float airE = max(dot(reflectedLight.directDiffuse + reflectedLight.indirectDiffuse, airW) / max(dot(material.diffuseColor, airW), 0.02), 1e-4) * airEx;\n  float airS = airE > uAirLook.x ? pow(uAirLook.x / airE, uAirLook.z) : airE < uAirLook.y ? min(pow(uAirLook.y / airE, uAirLook.z), 4.0) : 1.0;\n  airS = mix(1.0, airS, uAir);\n  reflectedLight.directDiffuse *= airS; reflectedLight.indirectDiffuse *= airS;\n}" + WATER_FISH).replace("#include <opaque_fragment>", "if ((!TAI_CUT_ON && uMouthOn > 0.5 && !gl_FrontFacing && vRim < 0.5 && (vPart < 0.5 || vPart > 7.5)) || (uHideFar > 0.5 && vRim > 0.5 && vPart > 6.5 && vPart < 7.5 && vModel.z * vBlindView < 0.0)) outgoingLight = (uHideFar > 0.5 ? vec3(dot(reflectedLight.directDiffuse + reflectedLight.indirectDiffuse, vec3(1.0)) / max(dot(diffuseColor.rgb, vec3(1.0)), 0.004)) : (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) / max(diffuseColor.rgb, vec3(0.03))) * vec3(0.36, 0.25, 0.23) * uMouthIn;\n#include <opaque_fragment>");
 	};
 	if (instanced) m.defines = { FISH_INSTANCED: "" };
 	if (glass) m.defines = {
@@ -1985,6 +1986,8 @@ if (uGillShape2.z > 0.5) {
 // ====================================================================================================
 var assets = new Map();
 var cmY = (pts) => pts.map(([x, y]) => [y / 100, x / 100]);
+// 無限釣り用の変更：エラは大きく開けず、かすかに動くくらいにする（1 で元の開き）
+var GILL_CALM = .32;
 var GILL_OPEN = {
 	// 無限釣り用の変更：金魚はエラを動かさない
 	wakin: 0, comet: 0, shubunkin: 0, ryukin: 0, azumanishiki: 0, oranda: 0, ranchu: 0,
@@ -30161,7 +30164,7 @@ function buildPhotoFish(id, length, batches, asset) {
 			face?.update(uniforms.uTime.value, mouthAsked);
 		},
 		gill(open) {
-			uniforms.uGill.value = a.gill ? open * (GILL_OPEN[id] ?? 1) : 0;
+			uniforms.uGill.value = a.gill ? open * Math.min(GILL_CALM, GILL_OPEN[id] ?? 1) : 0;
 		},
 		flutter(clock, amp, flag = 0, seed = 0) {
 			if (a.still && !a.tailFlutter) return;

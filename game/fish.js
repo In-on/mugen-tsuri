@@ -5,6 +5,7 @@ import * as KIT from './fish-kit.js';
 import DATA from './fishdata.js';
 import { loadSquids, createSquid } from './squid-kit.js';     // イカ・エビは Squid & Shrimp Kit（なちゃっと水族館, CC0）
 import { createShrimp } from './shrimp-kit.js';
+import { addWaterLight } from './scales.js';
 import { floatCrown, wearCrown } from './crown.js';
 
 export const RARITY = {
@@ -187,6 +188,7 @@ async function buildOther(f) {
     a = { object: c, info: { id: f.key }, update(dt) { s.update(dt); keep(); }, setMotion() { }, dispose() { s.dispose(); }, mesh: { mouth() { }, mouthMax: 0 } };
     s.update(1 / 60); keep(); body = s.body.B;
   }
+  addWaterLight(c, .7);
   if (f.crown) floatCrown(a, c, body, ...CROWN_AT[f.key]);
   live.add(a);
   const g = new THREE.Group();
