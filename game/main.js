@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { scaleLook, waterLook } from './scales.js';
+import { scaleLook, waterLook, WATER_POWER } from './scales.js';
 import { Water } from 'three/addons/objects/Water.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -1269,7 +1269,7 @@ function renderRV(dt) {
     rvFish.rotation.x = rvFish.userData.tilt || 0;   // イカは斜め上から見せる（回しても傾きはそのまま）
     rvFish.position.y = Math.sin(rvT * 1.3) * .04;
   }
-  waterLook.value.x = rvT; waterLook.value.y = 1;   // 釣った後の画面だけ、水中の光を当てる
+  waterLook.value.x = rvT; waterLook.value.y = WATER_POWER;   // 釣った後の画面だけ、水中の光を当てる
   rvR.render(rvS, rvC);
   waterLook.value.y = 0;
 }
