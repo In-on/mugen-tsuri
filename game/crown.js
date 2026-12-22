@@ -196,10 +196,13 @@ export function wearCrown(a) {
 }
 
 // イカ・エビ用：体が動いても真ん中にいるので、決まった場所に浮かべる（x, y, r は体長に対する割合）
-export function floatCrown(a, parent, x, y, r, lean = 0) {
+// body：体の骨。泳いだり向きを変えたりしても、いつも頭の上に来るように、体といっしょに動かす
+const relTo = (o, top, m) => { m.identity(); for (; o !== top; o = o.parent) { o.updateMatrix(); m.premultiply(o.matrix); } return m; };
+export function floatCrown(a, parent, body, x, y, r, lean = 0) {
   const c = createCrown(), o = c.object, up = a.update, end = a.dispose;
   let T = 0;
-  const pose = () => o.position.set(x, y + .07 * r * Math.sin(T * 1.6), 0);
+  const m = new THREE.Matrix4(), at = new THREE.Vector3(x, y, 0).applyMatrix4(relTo(body, parent, m).invert());
+  const pose = () => { o.position.copy(at).applyMatrix4(relTo(body, parent, m)); o.position.y += .07 * r * Math.sin(T * 1.6); };
   parent.add(o); o.scale.setScalar(r); o.rotation.set(0, Math.PI / 8, lean, 'ZYX');
   a.update = dt => { up(dt); T += dt; pose(); c.update(dt); };
   a.dispose = () => { c.dispose(); parent.remove(o); end(); };

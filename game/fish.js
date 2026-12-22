@@ -156,7 +156,7 @@ async function buildOther(f) {
   const c = new THREE.Group(), turn = new THREE.Group(), mid = new THREE.Group();
   c.add(turn); turn.add(mid);
   const v = new THREE.Vector3();
-  let a;
+  let a, body;
   const [kind, id] = OTHER[f.key];
   if (kind === 'squid') {
     if (!squidLoad) { squidLoad = loadSquids('fish/other/', ['aori', 'kouika']); squidLoad.catch(() => { squidLoad = null; }); }
@@ -173,7 +173,7 @@ async function buildOther(f) {
       mid.position.copy(v).multiplyScalar(-1);
     };
     a = { object: c, info: { id: f.key }, update(dt) { s.update(dt); keep(); }, setMotion() { }, dispose() { s.object.removeFromParent(); }, mesh: { mouth() { }, mouthMax: 0 } };
-    s.update(1 / 60); keep();
+    s.update(1 / 60); keep(); body = s.squid.root;
   } else {
     const s = await createShrimp(id, { folder: 'fish/other/', range: .0005 });
     s.setMotion('graze');                            // その場で底の餌をつまむ（歩き回らない）
@@ -185,9 +185,9 @@ async function buildOther(f) {
       mid.position.copy(v).multiplyScalar(-1);
     };
     a = { object: c, info: { id: f.key }, update(dt) { s.update(dt); keep(); }, setMotion() { }, dispose() { s.dispose(); }, mesh: { mouth() { }, mouthMax: 0 } };
-    s.update(1 / 60); keep();
+    s.update(1 / 60); keep(); body = s.body.B;
   }
-  if (f.crown) floatCrown(a, c, ...CROWN_AT[f.key]);
+  if (f.crown) floatCrown(a, c, body, ...CROWN_AT[f.key]);
   live.add(a);
   const g = new THREE.Group();
   g.add(c);
