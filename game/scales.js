@@ -17,7 +17,7 @@ export function setScale(v, id, a) {
 // ---- 水中の光（釣った後の画面で、魚の体に当たる光） ----
 // 真上からの光で背中が白く照り、水面のゆらぎの光が体の上を流れ、お腹のふちは下からの照り返しで光る
 // x：時刻、y：強さ（釣った後の画面だけ WATER_POWER。釣り場では 0）、z：背中の照り、w：ゆらぎの光
-export const waterLook = { value: new THREE.Vector4(0, 0, .6, .6) };
+export const waterLook = { value: new THREE.Vector4(0, 0, .8, .9) };
 export const WATER_POWER = .7;   // 光全体の強さ（0 で光なし、1 で最大）
 const WATER_HEAD = `
 uniform vec4 uWater;

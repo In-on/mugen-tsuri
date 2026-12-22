@@ -21,7 +21,7 @@ const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); }
 // 魚の番号が変わったら、前の番号の記録を読み替える（fish.js の migrateIds）
 if (save.v !== SAVE_V) { save.c = migrateIds(save.c, save.v); if (save.k) save.k = migrateIds(save.k, save.v); save.v = SAVE_V; persist(); }
 // 図鑑と王冠の一時的な全開放。見た目だけで、釣った記録（save）は変えない。true にすると全部開く
-const DEX_ALL = false;
+const DEX_ALL = true;
 const hasFish = f => DEX_ALL || !!save.c[f.id], hasCrown = f => DEX_ALL || !!save.k?.[f.id];
 const found = () => FISH.filter(f => save.c[f.id]).length; // 図鑑に出ている魚だけ数える
 
@@ -59,8 +59,8 @@ const skyMat = new THREE.ShaderMaterial({
   }`,
 });
 const sky = new THREE.Mesh(new THREE.SphereGeometry(2800, 32, 16), skyMat);
-const pm = new THREE.PMREMGenerator(renderer);
-{ const es = new THREE.Scene(); const s2 = sky.clone(); es.add(s2); scene.environment = pm.fromScene(es).texture; }
+function skyEnv() { const es = new THREE.Scene(); es.add(sky.clone()); scene.environment = new THREE.PMREMGenerator(renderer).fromScene(es).texture; }
+skyEnv();
 scene.add(sky);
 
 scene.add(new THREE.HemisphereLight(0xeaf6ff, 0x7c9a58, 2.1));
@@ -262,17 +262,33 @@ function radialTex0() {
 
 // ---------------- 写真の質感（Poly Haven, CC0）----------------
 // 地面・岩・木の皮・桟橋の板は、写真のテクスチャを世界座標で3方向から貼る（UV なしでも継ぎ目なく貼れる）
-const texL = new THREE.TextureLoader();
+// 写真は必ず読めるまで何度でも取り直す（読めないまま始めると、葉が消えて地面や木が黒くなるため）
+const photos = [], sleepMs = ms => new Promise(r => setTimeout(r, ms));
+async function fillPhoto(t) {
+  for (let k = 0; ; k++) {
+    try {
+      if (!t.userData.url) {
+        const r = await fetch('assets/tex/' + t.userData.file + '.webp', k ? { cache: 'reload' } : undefined);
+        if (!r.ok) throw new Error('tex ' + r.status);
+        t.userData.url = URL.createObjectURL(await r.blob());
+      }
+      const img = new Image(); img.src = t.userData.url; await img.decode();
+      t.image = img; t.needsUpdate = true; renderer.shadowMap.needsUpdate = true;
+      return;
+    } catch (e) { if (k > 1) t.userData.url = null; await sleepMs(Math.min(5000, 300 * (k + 1))); }
+  }
+}
+function photo(file) { const t = new THREE.Texture(); t.userData.file = file; t.ready = fillPhoto(t); photos.push(t); return t; }
 const TEX = {};
 function tex(k, srgb) {
   const key = k + (srgb ? 's' : '');
   if (TEX[key]) return TEX[key];
-  const t = texL.load('assets/tex/' + k + '.webp');
+  const t = photo(k);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   return TEX[key] = t;
 }
-const LEAVES = (() => { const t = texL.load('assets/tex/leaves.webp'); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; })();
+const LEAVES = (() => { const t = photo('leaves'); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; })();
 // layers: [[名前, 1m あたりの繰り返し], ...]（最大3枚）。mode: 0=1枚, 1=地形（草・土・崖を色と傾きで選ぶ）
 function photoMat(m, layers, mode, shade, wind = 0) {
   const U = { uShade: { value: shade } };
@@ -950,7 +966,7 @@ const colOf = r => new THREE.Color(rc(r));
 
 function updateHUD() {
   const n = found();
-  $('cnt').textContent = n;
+  $('cnt').textContent = FISH.filter(hasFish).length;   // 図鑑の表示と同じ数
   const b = $('b10');
   if (n >= UNLOCK) { b.classList.remove('lock'); $('b10s').textContent = '10匹まとめて'; }
   else { b.classList.add('lock'); $('b10s').textContent = `解放まであと${UNLOCK - n}種`; }
@@ -1175,7 +1191,8 @@ const rvR = new THREE.WebGLRenderer({ canvas: $('fc'), alpha: true, antialias: t
 rvR.setPixelRatio(Math.min(devicePixelRatio, 2));
 rvR.toneMapping = THREE.ACESFilmicToneMapping; rvR.toneMappingExposure = 1.05;
 const rvS = new THREE.Scene();
-rvS.environment = new THREE.PMREMGenerator(rvR).fromScene(new RoomEnvironment(), .04).texture;
+const roomEnv = () => { rvS.environment = new THREE.PMREMGenerator(rvR).fromScene(new RoomEnvironment(), .04).texture; };
+roomEnv();
 const rvL = new THREE.DirectionalLight(0xffffff, 2.2); rvL.position.set(2, 3, 4); rvS.add(rvL);
 const rvRim = new THREE.DirectionalLight(0xffffff, 3); rvRim.position.set(-3, 1, -3); rvS.add(rvRim);
 const rvC = new THREE.PerspectiveCamera(32, 1, .1, 50); rvC.position.set(0, .1, 2.6);
@@ -1449,6 +1466,16 @@ async function warmUp() {
   shown.forEach(o => o.visible = false);
 }
 
+// ---------------- 描画が止められたとき ----------------
+// iPhone はメモリが足りなくなると描画をいったん止めて、画像を全部捨てることがある。戻ったら写真・まわりの光・影を作り直す
+$('c').addEventListener('webglcontextrestored', () => { skyEnv(); aimSun(); photos.forEach(t => { if (t.image) fillPhoto(t); }); });
+$('fc').addEventListener('webglcontextrestored', roomEnv);
+// 絵を描いた canvas も一緒に消えることがあるので、中身を普通のメモリに写しておく
+function keepCanvas(root) {
+  const keep = t => { if (t && t.isTexture && t.image instanceof HTMLCanvasElement) { const c = t.image; t.image = c.getContext('2d').getImageData(0, 0, c.width, c.height); } };
+  root.traverse(o => { for (const m of [].concat(o.material || [])) { for (const k in m) keep(m[k]); for (const k in m.uniforms || {}) keep(m.uniforms[k].value); } });
+}
+
 // ---------------- buttons ----------------
 $('b1').onclick = () => { SFX.click(); fishOnce(); };
 $('b10').onclick = () => fishTen();
@@ -1464,7 +1491,7 @@ $('go').onclick = () => {
 
 resize(); updateHUD();
 renderer.setAnimationLoop(loop);
-loaded.then(() => { $('load').textContent = '釣り場を準備中… 99%'; return warmUp(); }).then(() => { $('load').style.display = 'none'; $('go').style.display = ''; })
+loaded.then(() => { $('load').textContent = '釣り場を準備中… 99%'; return Promise.race([Promise.all(photos.map(t => t.ready)), sleepMs(20000)]); }).then(warmUp).then(() => keepCanvas(scene)).then(() => { $('load').style.display = 'none'; $('go').style.display = ''; })
   .catch(e => { $('load').textContent = '読み込みに失敗しました: ' + e.message; });
 // 確認用（?debug のときだけ中身を見られるようにする）
-if (/[?&]debug/.test(location.search)) window.__g = { THREE, scene, camera, rig, clock, step: n => { const g = clock.getDelta; clock.getDelta = () => .05; for (let i = 0; i < n; i++) loop(); clock.getDelta = g; }, renderer, beamMat, water, setSpot, walkTo, SPOTS, sunL, aimSun, FISH, buildFish, scaleLook, waterLook, fits, rvR, rvS, rvC, reveal, bobbers, spray, ripple, setBend: v => { rodBendT = v; } };
+if (/[?&]debug/.test(location.search)) window.__g = { THREE, scene, camera, rig, clock, step: n => { const g = clock.getDelta; clock.getDelta = () => .05; for (let i = 0; i < n; i++) loop(); clock.getDelta = g; }, renderer, beamMat, water, setSpot, walkTo, SPOTS, sunL, aimSun, FISH, buildFish, scaleLook, waterLook, fits, rvR, rvS, rvC, reveal, photos, bobbers, spray, ripple, setBend: v => { rodBendT = v; } };
